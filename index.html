@@ -8,7 +8,12 @@
 <meta name="theme-color" content="#111b17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OrtoPlan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -159,8 +164,11 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 #sum .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 #sum h2.t{font-size:26px;color:var(--ink);margin:0 0 4px;line-height:1.1;display:block}#sum h2.t::after{display:none}
 #sum .sub{color:var(--mute);margin:0}
-#sumMap{height:380px;border-radius:var(--r);border:1px solid var(--line);margin:14px 0 4px}
-@media(max-width:600px){#sumMap{height:260px}#sum h2.t{font-size:22px}.modal .box{padding:14px}}
+.smap{position:relative;margin:14px 0 4px}
+#sumCv{display:block;width:100%;height:420px;border-radius:var(--r);border:1px solid var(--line);background:#0c1612}
+.smap .lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mute);margin-top:6px}
+.smap .lg i{display:inline-block;vertical-align:middle;margin-right:5px}
+@media(max-width:600px){#sumCv{height:300px}#sum h2.t{font-size:22px}.modal .box{padding:14px}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:14px 0}
 .kpi{background:var(--field);border-radius:8px;padding:10px 12px}
 .kpi b{display:block;font-size:24px;line-height:1.1;color:var(--acc)}
@@ -176,7 +184,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 .chk2{margin:0;padding-left:20px}.chk2 li{margin:3px 0}
 #sum h4{margin:18px 0 6px;color:var(--acc);font-size:13.5px;font-weight:600}
 .foot{color:var(--mute);font-size:12px;margin-top:16px}
-@media print{body{overflow:visible;display:block;height:auto}#top,#app,#hintBar,#sum .noprint,#ask{display:none!important}#sum{position:static;background:#fff;padding:0;display:block!important}#sum .box{border:0;background:#fff;color:#000;max-width:none}#sum *{color:#000!important}.kpi,.pc svg{background:#f1f3f5!important}#sumMap{height:340px}}
+@media print{body{overflow:visible;display:block;height:auto}#top,#app,#hintBar,#sum .noprint,#ask{display:none!important}#sum{position:static;background:#fff;padding:0;display:block!important}#sum .box{border:0;background:#fff;color:#000;max-width:none}#sum *{color:#000!important}.kpi,.pc svg{background:#f1f3f5!important}#sumCv{height:auto!important;max-height:none}.smap .lg{color:#333!important}}
 </style>
 </head>
 <body>
@@ -192,6 +200,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 <button role="tab" data-t="sobre" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Sobre</button>
 </nav>
 <div class="acts">
+<button class="btn" id="instBtn" type="button" title="Instalar app" hidden><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18.5h4"/></svg><span class="tx">Instalar</span></button>
 <button class="btn" id="newProj" type="button" title="Novo projeto"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg><span class="tx">Novo projeto</span></button>
 <button class="btn pri" id="sumBtn" type="button" title="Resumo do voo"><svg viewBox="0 0 24 24"><path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 12h8M8 16h5"/></svg><span class="tx">Resumo do voo</span></button>
 </div>
@@ -347,6 +356,14 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 <li><b>Abra o Resumo do voo</b>, confira tudo no app e voe. O resumo pode ser impresso ou salvo em PDF.</li>
 </ol>
 
+<h2>Instalar no celular ou tablet</h2>
+<ul class="plain">
+<li><b>Android (Chrome):</b> toque em <b>Instalar</b> no topo do site ou use o menu ⋮ → <b>Instalar app</b> / <b>Adicionar à tela inicial</b>.</li>
+<li><b>iPhone / iPad (Safari):</b> toque em Compartilhar <b>⎋</b> → <b>Adicionar à Tela de Início</b>.</li>
+<li>Abra o link direto no Chrome ou no Safari. Pelo navegador interno do WhatsApp ou do Instagram a instalação não aparece: use “Abrir no navegador”.</li>
+<li>Depois de instalado, o app abre sem internet; o mapa de satélite fica disponível nas áreas já vistas com conexão.</li>
+</ul>
+
 <h2>Tipos de missão</h2>
 <div class="cards">
 <div class="card"><b>Grade</b><span>Linhas paralelas, câmera a −90°. Ortomosaico e MDS.</span></div>
@@ -389,6 +406,8 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 
 <h2>Novidades</h2>
 <dl class="kv">
+<dt>1.1.3</dt><dd>Resumo do voo com imagem de satélite desenhada no próprio site (aparece também no PDF), pontos de foto sobre as linhas, legenda, escala e norte.</dd>
+<dt>1.1.2</dt><dd>Instalação como app no Android e no iPhone (ícones PNG, botão Instalar e instruções).</dd>
 <dt>1.1.1</dt><dd>Tema verde e ícones de desenho próprios no mapa.</dd>
 <dt>1.1.0</dt><dd>Novo visual responsivo, cabeçalho com abas, aba Sobre, Novo projeto, mapa no Resumo do voo, camadas Ruas e Topográfico estáveis, velocidade uniforme nas linhas.</dd>
 <dt>1.0.0</dt><dd>Grade, grade dupla, oblíqua, corredor, órbita, terreno, divisão por bateria, calibração com o DJI Fly, resumo do voo.</dd>
@@ -656,7 +675,7 @@ const PRESETS={
 };
 const S={type:'grid',center:null,home:null,cal:[],elev:new Map(),plan:null,pick:null};
 // ---------- tabs ----------
-const VERSION='1.1.1';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
+const VERSION='1.1.3';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
 const mobile=()=>matchMedia('(max-width:860px)').matches;
 function showTab(t){
   document.querySelectorAll('#nav button').forEach(x=>{const on=x.dataset.t===t;x.setAttribute('aria-selected',on);if(on)x.scrollIntoView({block:'nearest',inline:'nearest'})});
@@ -668,7 +687,7 @@ function showTab(t){
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
 new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('top').offsetHeight+'px')).observe($('top'));
 // ---------- dialogs ----------
-function ask(t,p,ok){return new Promise(res=>{$('askT').textContent=t;$('askP').textContent=p;$('askOk').textContent=ok||'Confirmar';$('ask').classList.add('on');
+function ask(t,p,ok,info){return new Promise(res=>{$('askT').textContent=t;$('askP').textContent=p;$('askOk').textContent=ok||'Confirmar';$('askNo').hidden=!!info;$('ask').classList.add('on');
   const done=v=>{$('ask').classList.remove('on');$('askOk').onclick=$('askNo').onclick=null;res(v)};$('askOk').onclick=()=>done(true);$('askNo').onclick=()=>done(false);$('askOk').focus()})}
 // ---------- map ----------
 const map=L.map('map',{zoomControl:true,preferCanvas:true}).setView([-12.52,-41.39],15);
@@ -827,11 +846,16 @@ const FIN={goHome:'Volta para casa (RTH) e pousa',noAction:'Fica pairando no úl
 const RCL={goBack:'Volta para casa (RTH)',hover:'Fica pairando',landing:'Pousa no local',continue:'Continua a missão'};
 const PM={stop:'Para em cada ponto e fotografa',pass:'Fotografa sem parar',dist:'Disparo por distância (experimental)'};
 const TYP={grid:'Grade (ortofoto)',double:'Grade dupla (3D)',oblique:'Oblíqua 5 direções (3D)',corridor:'Corredor',orbit:'Órbita (3D de objeto)'};
-function routeSvg(p,col){const W=300,H=200,pad=12,xs=p.wps.map(w=>w.x),ys=p.wps.map(w=>w.y),hx=S.plan.home[0],hy=S.plan.home[1];
-  const x0=Math.min(...xs,hx),x1=Math.max(...xs,hx),y0=Math.min(...ys,hy),y1=Math.max(...ys,hy),k=Math.min((W-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1));
+function routeSvg(p,col){const W=300,H=200,pad=12,pl=S.plan,hx=pl.home[0],hy=pl.home[1];
+  const area=['grid','double','oblique'].includes(S.type)&&pl.polyE?pl.polyE:null;
+  const xs=[...p.wps.map(w=>w.x),hx,...(area||[]).map(q=>q[0])],ys=[...p.wps.map(w=>w.y),hy,...(area||[]).map(q=>q[1])];
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),k=Math.min((W-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1));
   const X=x=>pad+(x-x0)*k+((W-2*pad)-(x1-x0)*k)/2,Y=y=>H-pad-(y-y0)*k-((H-2*pad)-(y1-y0)*k)/2;
   const pts=p.wps.map(w=>X(w.x).toFixed(1)+','+Y(w.y).toFixed(1)).join(' '),f=p.wps[0],l=p.wps[p.wps.length-1];
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajeto"><polyline points="${X(hx)},${Y(hy)} ${X(f.x)},${Y(f.y)}" fill="none" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.2"/><polyline points="${X(l.x)},${Y(l.y)} ${X(hx)},${Y(hy)}" fill="none" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.2"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${X(f.x)}" cy="${Y(f.y)}" r="4.5" fill="#3ddc97"/><circle cx="${X(l.x)}" cy="${Y(l.y)}" r="4.5" fill="#ff5a5f"/><circle cx="${X(hx)}" cy="${Y(hy)}" r="7" fill="#19c3d6" stroke="#fff" stroke-width="1.5"/><text x="${X(hx)}" y="${Y(hy)+3.5}" font-size="9" font-weight="700" text-anchor="middle" fill="#04191c">H</text></svg>`}
+  const st=Math.max(1,Math.ceil(p.wps.length/600));
+  const dots=p.wps.filter((w,i)=>w.photo&&i%st===0).map(w=>`<circle cx="${X(w.x).toFixed(1)}" cy="${Y(w.y).toFixed(1)}" r="1.9" fill="#fff" stroke="${col}" stroke-width=".8"/>`).join('');
+  const poly=area?`<polygon points="${area.map(q=>X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ')}" fill="#ffffff14" stroke="#ffffff99" stroke-width="1"/>`:'';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajeto da parte">${poly}<polyline points="${X(hx)},${Y(hy)} ${X(f.x)},${Y(f.y)}" fill="none" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.2"/><polyline points="${X(l.x)},${Y(l.y)} ${X(hx)},${Y(hy)}" fill="none" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.2"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6"/>${dots}<circle cx="${X(f.x)}" cy="${Y(f.y)}" r="4.5" fill="#3ddc97"/><rect x="${X(l.x)-4}" y="${Y(l.y)-4}" width="8" height="8" fill="#ff5a5f"/><circle cx="${X(hx)}" cy="${Y(hy)}" r="7" fill="#3ecf8e" stroke="#fff" stroke-width="1.5"/><text x="${X(hx)}" y="${Y(hy)+3.5}" font-size="9" font-weight="700" text-anchor="middle" fill="#04281a">H</text></svg>`}
 function openSummary(){
   if(!S.plan){showWarns([['warn','Desenhe uma área primeiro.']]);return}
   const P=S.P,pl=S.plan,c=pl.cam,T=pl.tot,o=S.type==='orbit',all=pl.parts.flatMap(p=>p.wps);
@@ -842,7 +866,8 @@ function openSummary(){
   const warns=[...$('warns').querySelectorAll('.w')].map(e=>e.textContent).filter(t=>!/pronta/.test(t));
   $('sumBox').innerHTML=`<div class="top"><div><h2 class="t" id="sumT">${esc(P.name)}</h2><p class="sub">${esc(TYP[S.type])} · ${new Date().toLocaleString('pt-BR')}</p></div>
   <div class="row noprint"><button class="btn" id="sumPrint" type="button">Imprimir / PDF</button><button class="btn" id="sumClose" type="button">Fechar</button></div></div>
-  <div id="sumMap" role="img" aria-label="Mapa do trajeto"></div>
+  <div class="smap"><canvas id="sumCv" role="img" aria-label="Mapa da área com o trajeto e os pontos de foto"></canvas>
+  <div class="lg"><span><i style="width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #19c3d6"></i>foto (${T.photos})</span><span><i style="width:18px;height:3px;background:#19c3d6"></i>trajeto</span><span><i style="width:18px;border-top:2px dashed #19c3d6"></i>ida e volta</span><span><i style="width:10px;height:10px;border-radius:50%;background:#3ddc97"></i>início</span><span><i style="width:10px;height:10px;background:#ff5a5f"></i>fim</span><span><i style="width:12px;height:12px;border-radius:50%;background:var(--acc)"></i>decolagem (H)</span></div></div>
   <div class="kpis">${kp.map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div>
   <div class="sgrid"><div><h4>Voo</h4><dl class="dl">
    <dt>Altura sobre o solo</dt><dd>${o?P.orbAlts.join(', ')+' m (anéis)':P.alt+' m'+(P.terr&&he!=null?' · seguindo o terreno':'')}</dd>
@@ -874,28 +899,82 @@ function openSummary(){
   $('sum').classList.add('on');$('sum').scrollTop=0;$('sumClose').onclick=closeSummary;$('sumPrint').onclick=()=>window.print();$('sumClose').focus();
   buildSumMap();
 }
-let sumMap=null;
-function buildSumMap(){
-  if(sumMap){sumMap.remove();sumMap=null}
-  sumMap=L.map('sumMap',{preferCanvas:true,scrollWheelZoom:false});
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagens © Esri'}).addTo(sumMap);
-  L.control.scale({imperial:false}).addTo(sumMap);
-  const g=geom(),fg=L.featureGroup().addTo(sumMap);
-  if(g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.1}).addTo(fg);
-  if(g.line)L.polyline(g.line,{color:'#fff',weight:2,dashArray:'5 5'}).addTo(fg);
-  if(S.type==='orbit'&&S.plan.polyE)L.circle(S.plan.pr.i(...S.plan.polyE[0]),{radius:S.P.orbR,color:'#ff3d9a',weight:1,fill:false,dashArray:'3 5'}).addTo(fg);
-  S.plan.parts.forEach((p,i)=>{const col=COLORS[i%COLORS.length],ll=p.wps.map(w=>[w.lat,w.lon]);
-    L.polyline([S.plan.homeLL,ll[0]],{color:col,weight:1.5,dashArray:'2 6'}).addTo(fg);L.polyline([ll[ll.length-1],S.plan.homeLL],{color:col,weight:1.5,dashArray:'2 6'}).addTo(fg);
-    L.polyline(ll,{color:col,weight:3}).addTo(fg);
-    const st=Math.max(1,Math.ceil(p.wps.length/400));p.wps.forEach((w,k)=>{if(w.photo&&k%st===0)L.circleMarker([w.lat,w.lon],{radius:2.5,color:col,weight:1,fillColor:'#fff',fillOpacity:1}).addTo(fg)});
-    L.marker(ll[0],{icon:L.divIcon({className:'',html:''}),interactive:false}).bindTooltip(`P${i+1}`,{permanent:true,direction:'top',className:'lbl'}).addTo(fg)});
-  L.marker(S.plan.homeLL,{icon:icon('hm','H'),interactive:false}).addTo(fg);
-  requestAnimationFrame(()=>{sumMap.invalidateSize();sumMap.fitBounds(fg.getBounds(),{padding:[28,28],maxZoom:20})});
+let sumJob=0;
+const mx=(lon,z)=>(lon+180)/360*256*2**z;
+const my=(lat,z)=>{const t=Math.sin(lat*D2R);return(0.5-Math.log((1+t)/(1-t))/(4*Math.PI))*256*2**z};
+function buildSumMap(){drawSumMap()}
+async function drawSumMap(){
+  const cv=$('sumCv');if(!cv||!S.plan)return;const job=++sumJob;
+  const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  const pl=S.plan,g=geom();
+  const ll=[...pl.parts.flatMap(p=>p.wps.map(w=>[w.lat,w.lon])),pl.homeLL,...(g.poly||[]),...(g.line||[])];
+  if(S.type==='orbit'&&pl.polyE){const c=pl.polyE[0],r=S.P.orbR;[[r,0],[-r,0],[0,r],[0,-r]].forEach(([a,b])=>ll.push(pl.pr.i(c[0]+a,c[1]+b)))}
+  let la0=Infinity,la1=-Infinity,lo0=Infinity,lo1=-Infinity;ll.forEach(([a,b])=>{la0=Math.min(la0,a);la1=Math.max(la1,a);lo0=Math.min(lo0,b);lo1=Math.max(lo1,b)});
+  const pad=36;let z=20;
+  for(;z>1;z--){if(mx(lo1,z)-mx(lo0,z)<=W-2*pad&&my(la0,z)-my(la1,z)<=H-2*pad)break}
+  const ox=(mx(lo0,z)+mx(lo1,z))/2-W/2,oy=(my(la0,z)+my(la1,z))/2-H/2;
+  const P=(la,lo)=>[mx(lo,z)-ox,my(la,z)-oy];
+  x.fillStyle='#0c1612';x.fillRect(0,0,W,H);
+  // satellite tiles (zoom capped at 19, crisper on high-dpi screens)
+  const tz=Math.min(19,z+(dpr>1?1:0)),k=2**(z-tz),n=2**tz;
+  const tx0=Math.floor(ox/k/256),tx1=Math.floor((ox+W)/k/256),ty0=Math.floor(oy/k/256),ty1=Math.floor((oy+H)/k/256);
+  const jobs=[];
+  for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){if(ty<0||ty>=n)continue;const wx=((tx%n)+n)%n;
+    jobs.push(new Promise(res=>{const im=new Image();const t=setTimeout(res,10000);
+      im.onload=()=>{clearTimeout(t);if(job===sumJob)x.drawImage(im,tx*256*k-ox,ty*256*k-oy,256*k+.5,256*k+.5);res()};
+      im.onerror=()=>{clearTimeout(t);res()};
+      im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tz}/${ty}/${wx}`}))}
+  await Promise.all(jobs);if(job!==sumJob)return;
+  x.fillStyle='#00000026';x.fillRect(0,0,W,H);
+  const line=(pts,col,w,dash)=>{x.save();x.setLineDash(dash||[]);x.lineJoin='round';x.lineCap='round';x.beginPath();pts.forEach((q,i)=>{const[a,b]=P(q[0],q[1]);i?x.lineTo(a,b):x.moveTo(a,b)});x.strokeStyle=col;x.lineWidth=w;x.stroke();x.restore()};
+  // area
+  if(g.poly){x.beginPath();g.poly.forEach((q,i)=>{const[a,b]=P(q[0],q[1]);i?x.lineTo(a,b):x.moveTo(a,b)});x.closePath();x.fillStyle='#ffffff1c';x.fill();x.strokeStyle='#ffffff';x.lineWidth=2;x.stroke()}
+  if(g.line&&S.type==='corridor')line(g.line,'#ffffff',2,[6,5]);
+  if(S.type==='orbit'&&pl.polyE){const c=pl.pr.i(...pl.polyE[0]),[a,b]=P(c[0],c[1]),rp=S.P.orbR/(156543.034*Math.cos(c[0]*D2R)/2**z);x.beginPath();x.arc(a,b,rp,0,7);x.setLineDash([4,5]);x.strokeStyle='#ff3d9a';x.lineWidth=1.5;x.stroke();x.setLineDash([])}
+  const allPh=pl.parts.reduce((s,p)=>s+p.wps.filter(w=>w.photo).length,0),st=Math.max(1,Math.ceil(allPh/3000));
+  const r=allPh>800?2.2:allPh>200?3:3.8;
+  pl.parts.forEach((p,i)=>{const col=COLORS[i%COLORS.length],L2=p.wps.map(w=>[w.lat,w.lon]);
+    line([pl.homeLL,L2[0]],col,1.6,[3,5]);line([L2[L2.length-1],pl.homeLL],col,1.6,[3,5]);
+    line(L2,'#000000aa',5);line(L2,col,2.6);
+    let c=0;p.wps.forEach(w=>{if(!w.photo)return;if((c++)%st)return;const[a,b]=P(w.lat,w.lon);x.beginPath();x.arc(a,b,r,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=1.4;x.strokeStyle=col;x.stroke()});
+    if(S.P.pmode==='dist'&&S.type!=='orbit'){x.fillStyle='#fff';p.lines.forEach(ln=>{const n=Math.max(2,Math.round(polyLen(ln.pts)/pl.cam.photoSp)+1);for(let j=0;j<n;j++){const q=pointAt(ln.pts,polyLen(ln.pts)*j/(n-1)).p,g2=pl.pr.i(q[0],q[1]),[a,b]=P(g2[0],g2[1]);x.beginPath();x.arc(a,b,r,0,7);x.fill();x.strokeStyle=col;x.stroke()}})}
+    const f=P(L2[0][0],L2[0][1]),e=P(L2[L2.length-1][0],L2[L2.length-1][1]);
+    x.beginPath();x.arc(f[0],f[1],6,0,7);x.fillStyle='#3ddc97';x.fill();x.strokeStyle='#000';x.lineWidth=1.2;x.stroke();
+    x.fillStyle='#ff5a5f';x.fillRect(e[0]-5,e[1]-5,10,10);x.strokeRect(e[0]-5,e[1]-5,10,10);
+    if(pl.parts.length>1){x.font='600 11px "IBM Plex Sans",sans-serif';const t='P'+(i+1),tw=x.measureText(t).width;x.fillStyle='#000c';x.fillRect(f[0]-tw/2-5,f[1]-24,tw+10,16);x.fillStyle='#fff';x.fillText(t,f[0]-tw/2,f[1]-12)}
+  });
+  const h=P(pl.homeLL[0],pl.homeLL[1]);x.beginPath();x.arc(h[0],h[1],11,0,7);x.fillStyle='#3ecf8e';x.fill();x.strokeStyle='#fff';x.lineWidth=2;x.stroke();
+  x.fillStyle='#04281a';x.font='700 12px "IBM Plex Sans",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('H',h[0],h[1]+.5);x.textAlign='start';x.textBaseline='alphabetic';
+  // scale bar
+  const mpp=156543.034*Math.cos(((la0+la1)/2)*D2R)/2**z,target=W*0.22*mpp,base=10**Math.floor(Math.log10(target)),nice=[1,2,5,10].map(v=>v*base).filter(v=>v<=target).pop()||base,bw=nice/mpp;
+  x.fillStyle='#000b';x.fillRect(10,H-34,bw+20,24);x.fillStyle='#fff';x.fillRect(20,H-18,bw,3);x.fillRect(20,H-23,2,8);x.fillRect(20+bw-2,H-23,2,8);
+  x.font='600 11px "IBM Plex Sans",sans-serif';x.fillText(nice>=1000?nice/1000+' km':nice+' m',24,H-22);
+  // north arrow
+  x.fillStyle='#000b';x.beginPath();x.arc(W-24,24,15,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.moveTo(W-24,12);x.lineTo(W-19,27);x.lineTo(W-24,24);x.lineTo(W-29,27);x.closePath();x.fill();
+  x.font='700 9px "IBM Plex Sans",sans-serif';x.textAlign='center';x.fillText('N',W-24,35);x.textAlign='start';
+  x.font='10px "IBM Plex Sans",sans-serif';const at='Imagens © Esri, Maxar',aw=x.measureText(at).width;x.fillStyle='#000a';x.fillRect(W-aw-12,H-17,aw+12,17);x.fillStyle='#ddd';x.fillText(at,W-aw-6,H-5);
 }
-function closeSummary(){$('sum').classList.remove('on');if(sumMap){sumMap.remove();sumMap=null}}
+new ResizeObserver(()=>{if($('sum').classList.contains('on')){clearTimeout(window._smt);window._smt=setTimeout(drawSumMap,150)}}).observe($('sum'));
+window.addEventListener('beforeprint',()=>{if($('sum').classList.contains('on'))drawSumMap()});
+function closeSummary(){$('sum').classList.remove('on');sumJob++}
 $('sumBtn').onclick=openSummary;$('sumBtn2').onclick=openSummary;
 $('sum').addEventListener('click',e=>{if(e.target.id==='sum')closeSummary()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('ask').classList.contains('on'))$('askNo').click();else closeSummary()}});
+// ---------- install ----------
+let deferredPrompt=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const inApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|wv\)/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('instBtn').hidden=false});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;$('instBtn').hidden=true});
+if(!standalone&&(isIOS||inApp||/Android/i.test(navigator.userAgent)))$('instBtn').hidden=false;
+$('instBtn').onclick=async()=>{
+  if(deferredPrompt){deferredPrompt.prompt();const r=await deferredPrompt.userChoice;deferredPrompt=null;if(r.outcome==='accepted')$('instBtn').hidden=true;return}
+  if(inApp)return ask('Abra no navegador','Este link está aberto dentro de outro app (WhatsApp, Instagram…), que não permite instalar. Toque no menu ⋮ e escolha “Abrir no Chrome” (ou no Safari, no iPhone) e depois em Instalar.','Entendi',true);
+  if(isIOS)return ask('Instalar no iPhone / iPad','No Safari, toque no botão Compartilhar (quadrado com seta para cima) e escolha “Adicionar à Tela de Início”. O OrtoPlan aparece como um app.','Entendi',true);
+  ask('Instalar o app','No Chrome, abra o menu ⋮ e toque em “Instalar app” ou “Adicionar à tela inicial”. Se a opção não aparecer, recarregue a página uma vez e tente de novo.','Entendi',true);
+};
 // ---------- new project ----------
 $('newProj').onclick=async()=>{
   if(!await ask('Começar um novo projeto?','A área, a decolagem, a calibração, as elevações e o nome do projeto atual serão apagados. As configurações de câmera, drone e voo continuam. Se quiser guardar o atual, use antes Exportar → Salvar projeto.','Novo projeto'))return;
