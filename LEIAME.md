@@ -1,4 +1,4 @@
-# OrtoPlan 1.1.0
+# OrtoPlan 1.1.1
 
 Planejador de missões de waypoints para ortofoto e 3D, com exportação KMZ (DJI WPML) para o DJI Fly (testado com DJI Lito X1 + DJI RC 2).
 

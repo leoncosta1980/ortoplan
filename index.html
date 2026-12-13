@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OrtoPlan — missões KMZ para DJI Fly</title>
 <meta name="description" content="Planejador gratuito de missões de waypoints para ortofoto e modelos 3D. Gera KMZ (DJI WPML) para o app DJI Fly.">
-<meta name="theme-color" content="#161b21">
+<meta name="theme-color" content="#111b17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <style>
-:root{color-scheme:dark;--bg:#0e1216;--panel:#161b21;--panel2:#1d242c;--line:#29313b;--ink:#eef2f6;--mute:#94a1ae;--acc:#22c7d9;--acc-ink:#03262b;--warn:#ffb020;--bad:#ff5a5f;--ok:#3ddc97;--field:#0f1419;--hh:64px;--r:10px}
+:root{color-scheme:dark;--bg:#0b1310;--panel:#111b17;--panel2:#18251f;--line:#24352d;--ink:#eef5f1;--mute:#93a79c;--acc:#3ecf8e;--acc-ink:#04281a;--warn:#ffb020;--bad:#ff5a5f;--ok:#3ddc97;--field:#0c1612;--hh:64px;--r:10px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -33,7 +33,7 @@ button,input,select{font:inherit;color:inherit}
 #nav button{flex:none;display:flex;align-items:center;gap:7px;background:none;border:0;color:var(--mute);padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:500;min-height:40px;transition:background .15s,color .15s}
 #nav button svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #nav button:hover{color:var(--ink);background:var(--panel2)}
-#nav button[aria-selected=true]{background:var(--acc);color:var(--acc-ink);font-weight:600;box-shadow:0 2px 10px #22c7d940}
+#nav button[aria-selected=true]{background:var(--acc);color:var(--acc-ink);font-weight:600;box-shadow:0 2px 10px #3ecf8e40}
 .acts{display:flex;gap:8px;justify-content:flex-end}
 .acts svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
@@ -41,7 +41,7 @@ button,input,select{font:inherit;color:inherit}
 #app{flex:1;min-height:0;display:grid;grid-template-columns:410px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
 #sidebar{grid-row:1/3;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:thin}
 .tabs{padding:16px 18px 56px;max-width:720px;margin:0 auto}
-#map{grid-column:2;background:#0b0e11;min-height:0}
+#map{grid-column:2;background:#08100c;min-height:0}
 #stats{grid-column:2;background:var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;border-top:1px solid var(--line)}
 @media(max-width:1200px){
   #top{grid-template-columns:auto minmax(0,1fr)}
@@ -72,7 +72,7 @@ label.f{display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:cente
 label.f>span{font-size:14.5px}
 label.f span small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
 input[type=number],input[type=text],input[type=search],select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;min-height:42px;transition:border-color .15s}
-input:hover,select:hover{border-color:#3a4450}
+input:hover,select:hover{border-color:#3a5247}
 input:focus-visible,select:focus-visible,button:focus-visible,label.btn:focus-within{outline:2px solid var(--acc);outline-offset:1px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .row.end{justify-content:flex-end}
@@ -86,10 +86,10 @@ input:focus-visible,select:focus-visible,button:focus-visible,label.btn:focus-wi
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 .types{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .types button{text-align:left;background:var(--field);border:1px solid var(--line);color:var(--ink);border-radius:var(--r);padding:10px;cursor:pointer;min-height:96px;transition:border-color .15s,background .15s}
-.types button:hover{border-color:#3a4450}
+.types button:hover{border-color:#3a5247}
 .types button b{display:block;font-size:14px;margin-top:4px}
 .types button small{color:var(--mute);font-size:11.5px;line-height:1.25;display:block}
-.types button[aria-pressed=true]{border-color:var(--acc);background:#22c7d914;box-shadow:inset 0 0 0 1px var(--acc)}
+.types button[aria-pressed=true]{border-color:var(--acc);background:#3ecf8e14;box-shadow:inset 0 0 0 1px var(--acc)}
 .types svg{width:28px;height:20px;stroke:var(--acc);fill:none;stroke-width:1.6}
 #warns{margin:0 0 12px}
 .w{border-left:3px solid var(--warn);background:#2a2416;padding:8px 11px;border-radius:6px;margin:5px 0;font-size:13.5px}
@@ -103,7 +103,7 @@ code{font:12.5px "IBM Plex Mono",monospace;background:var(--field);padding:1px 5
 #sres button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;cursor:pointer;font-size:14px}
 canvas#prof{width:100%;height:150px;background:var(--field);border:1px solid var(--line);border-radius:8px}
 /* sobre */
-.about-hero{background:linear-gradient(135deg,#22c7d922,#22c7d905);border:1px solid #22c7d955;border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center}
+.about-hero{background:linear-gradient(135deg,#3ecf8e26,#3ecf8e05);border:1px solid #3ecf8e55;border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center}
 .about-hero svg{width:56px;height:56px;flex:none}
 .about-hero b{font-size:22px;display:block;line-height:1.1}
 .about-hero span{color:var(--mute);font-size:13.5px}
@@ -125,13 +125,24 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 .st.hi b{color:var(--acc)}
 
 /* ---------- map ---------- */
-.leaflet-container{font:inherit;background:#0b0e11}
+.leaflet-container{font:inherit;background:#08100c}
 .leaflet-bar{border:0!important;box-shadow:0 2px 10px #0007!important}
-.leaflet-bar a{background:var(--panel)!important;color:var(--ink)!important;border-bottom-color:var(--line)!important}
-.leaflet-bar a:hover{background:var(--panel2)!important}
-.leaflet-draw-toolbar a{background-color:#f4f6f8!important}
+.leaflet-bar a{background-color:var(--panel)!important;color:var(--ink)!important;border-bottom-color:var(--line)!important}
+.leaflet-bar a:hover{background-color:var(--panel2)!important}
+.leaflet-draw-toolbar a{background-image:none!important;display:grid!important;place-items:center;width:36px!important;height:36px!important;line-height:36px!important}
+.leaflet-draw-toolbar a svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.leaflet-draw-toolbar a.leaflet-draw-toolbar-button-enabled{background-color:var(--acc)!important}
+.leaflet-draw-toolbar a.leaflet-draw-toolbar-button-enabled svg{stroke:var(--acc-ink)}
+.leaflet-draw-toolbar a.leaflet-disabled svg{opacity:.35}
+.leaflet-draw-actions a{background-color:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important;font:600 13px "IBM Plex Sans",sans-serif!important;height:36px!important;line-height:36px!important}
+.leaflet-draw-actions a:hover{background-color:var(--panel2)!important}
+.leaflet-draw-actions{left:38px!important}
+.leaflet-draw-section{margin-bottom:6px}
+.leaflet-draw-tooltip{background:#000c!important;border:0!important;border-radius:6px!important;font:13px "IBM Plex Sans",sans-serif!important}
+.leaflet-draw-tooltip::before{display:none}
+.leaflet-touch .leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important}
 .leaflet-control-layers{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:8px!important}
-.leaflet-control-attribution{background:#000a!important;color:#ccd!important}.leaflet-control-attribution a{color:#8fe6ef!important}
+.leaflet-control-attribution{background:#000a!important;color:#ccd!important}.leaflet-control-attribution a{color:#9ff0c8!important}
 .leaflet-control-scale-line{background:#000a!important;color:#fff!important;border-color:#fff!important}
 .hm{background:var(--acc);color:var(--acc-ink);border:2px solid #fff;border-radius:50%;width:28px!important;height:28px!important;margin:-14px 0 0 -14px!important;display:grid;place-items:center;font-weight:700;font-size:13px;box-shadow:0 2px 8px #0008}
 .ct{background:#ff3d9a;color:#fff;border:2px solid #fff;border-radius:50%;width:24px!important;height:24px!important;margin:-12px 0 0 -12px!important;display:grid;place-items:center;font-weight:700;font-size:12px}
@@ -170,7 +181,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 </head>
 <body>
 <header id="top">
-<div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="110" fill="#22c7d9"/><path d="M120 140h272v58H120v58h272v58H120v58h272" fill="none" stroke="#03262b" stroke-width="30" stroke-linejoin="round"/><circle cx="120" cy="140" r="24" fill="#fff"/><circle cx="392" cy="372" r="24" fill="#fff"/></svg><div><b>Orto<i>Plan</i></b><small>Missões de ortofoto e 3D para o DJI Fly</small></div></div>
+<div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="110" fill="#3ecf8e"/><path d="M120 140h272v58H120v58h272v58H120v58h272" fill="none" stroke="#04281a" stroke-width="30" stroke-linejoin="round"/><circle cx="120" cy="140" r="24" fill="#fff"/><circle cx="392" cy="372" r="24" fill="#fff"/></svg><div><b>Orto<i>Plan</i></b><small>Missões de ortofoto e 3D para o DJI Fly</small></div></div>
 <nav role="tablist" id="nav" aria-label="Seções">
 <button role="tab" data-t="area" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 6l6-2 6 2 4-1.5v13.5L16 20l-6-2-6 2z"/><path d="M10 4v14M16 6v14"/></svg>Área</button>
 <button role="tab" data-t="cam" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg>Câmera</button>
@@ -321,7 +332,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 </section>
 
 <section class="tab" id="t-sobre">
-<div class="about-hero"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="110" fill="#22c7d9"/><path d="M120 140h272v58H120v58h272v58H120v58h272" fill="none" stroke="#03262b" stroke-width="30" stroke-linejoin="round"/><circle cx="120" cy="140" r="24" fill="#fff"/><circle cx="392" cy="372" r="24" fill="#fff"/></svg>
+<div class="about-hero"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="110" fill="#3ecf8e"/><path d="M120 140h272v58H120v58h272v58H120v58h272" fill="none" stroke="#04281a" stroke-width="30" stroke-linejoin="round"/><circle cx="120" cy="140" r="24" fill="#fff"/><circle cx="392" cy="372" r="24" fill="#fff"/></svg>
 <div><b>OrtoPlan <span class="pill" id="ver"></span></b><span>Planejador gratuito de missões de waypoints para ortofoto e modelos 3D, com exportação em KMZ (DJI WPML) para o app DJI Fly. Roda inteiro no navegador.</span></div></div>
 
 <h2>Como usar</h2>
@@ -378,6 +389,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 
 <h2>Novidades</h2>
 <dl class="kv">
+<dt>1.1.1</dt><dd>Tema verde e ícones de desenho próprios no mapa.</dd>
 <dt>1.1.0</dt><dd>Novo visual responsivo, cabeçalho com abas, aba Sobre, Novo projeto, mapa no Resumo do voo, camadas Ruas e Topográfico estáveis, velocidade uniforme nas linhas.</dd>
 <dt>1.0.0</dt><dd>Grade, grade dupla, oblíqua, corredor, órbita, terreno, divisão por bateria, calibração com o DJI Fly, resumo do voo.</dd>
 </dl>
@@ -644,7 +656,7 @@ const PRESETS={
 };
 const S={type:'grid',center:null,home:null,cal:[],elev:new Map(),plan:null,pick:null};
 // ---------- tabs ----------
-const VERSION='1.1.0';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
+const VERSION='1.1.1';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
 const mobile=()=>matchMedia('(max-width:860px)').matches;
 function showTab(t){
   document.querySelectorAll('#nav button').forEach(x=>{const on=x.dataset.t===t;x.setAttribute('aria-selected',on);if(on)x.scrollIntoView({block:'nearest',inline:'nearest'})});
@@ -680,6 +692,13 @@ const drawn=new L.FeatureGroup().addTo(map),planL=L.layerGroup().addTo(map);
  d.edit.handlers.edit.tooltip={text:'Arraste os vértices para editar',subtext:'Cancelar desfaz as mudanças'};d.edit.handlers.remove.tooltip={text:'Toque na área para apagar'};}
 map.addControl(new L.Control.Draw({position:'topleft',edit:{featureGroup:drawn},
   draw:{polygon:{allowIntersection:false,showArea:false,shapeOptions:{color:'#fff',weight:2,fillOpacity:.08}},rectangle:{showArea:false,shapeOptions:{color:'#fff',weight:2,fillOpacity:.08}},polyline:{shapeOptions:{color:'#fff',weight:3}},circle:false,circlemarker:false,marker:false}}));
+{const I={
+ 'leaflet-draw-draw-polyline':'<path d="M4 18l5-7 5 4 6-9"/><circle cx="4" cy="18" r="1.6"/><circle cx="9" cy="11" r="1.6"/><circle cx="14" cy="15" r="1.6"/><circle cx="20" cy="6" r="1.6"/>',
+ 'leaflet-draw-draw-polygon':'<path d="M6 5l12 2 2 10-9 3-7-6z"/><circle cx="6" cy="5" r="1.6"/><circle cx="18" cy="7" r="1.6"/><circle cx="20" cy="17" r="1.6"/><circle cx="11" cy="20" r="1.6"/><circle cx="4" cy="14" r="1.6"/>',
+ 'leaflet-draw-draw-rectangle':'<rect x="4" y="6" width="16" height="12" rx="1"/>',
+ 'leaflet-draw-edit-edit':'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+ 'leaflet-draw-edit-remove':'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'};
+ for(const[k,v]of Object.entries(I)){const a=document.querySelector('.'+k);if(a){a.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`;a.setAttribute('aria-label',a.title)}}}
 map.on(L.Draw.Event.CREATED,e=>{drawn.clearLayers();drawn.addLayer(e.layer);
   if(e.layerType==='polyline')setType('corridor');else if(S.type==='corridor')setType('grid');
   if(S.type!=='orbit')S.center=null;regen();});
@@ -951,7 +970,7 @@ function drawProfile(){const cv=$('prof');if(!cv.offsetWidth)return;const W=cv.w
   const gs=w.map(p=>p.ground??0),as=w.map(p=>p.alt),lo=Math.min(0,...gs),hi=Math.max(...as,1),pad=8*devicePixelRatio;
   const X=i=>pad+i*(W-2*pad)/(w.length-1),Y=v=>H-pad-(v-lo)*(H-2*pad)/(hi-lo||1);
   x.fillStyle='#55606d';x.beginPath();x.moveTo(X(0),H);gs.forEach((g,i)=>x.lineTo(X(i),Y(g)));x.lineTo(X(w.length-1),H);x.fill();
-  x.strokeStyle='#19c3d6';x.lineWidth=2*devicePixelRatio;x.beginPath();as.forEach((a,i)=>i?x.lineTo(X(i),Y(a)):x.moveTo(X(i),Y(a)));x.stroke();
+  x.strokeStyle='#3ecf8e';x.lineWidth=2*devicePixelRatio;x.beginPath();as.forEach((a,i)=>i?x.lineTo(X(i),Y(a)):x.moveTo(X(i),Y(a)));x.stroke();
   x.fillStyle='#97a3b1';x.font=`${11*devicePixelRatio}px IBM Plex Sans`;x.fillText(`${hi.toFixed(0)} m`,pad,pad+10*devicePixelRatio);x.fillText(`${lo.toFixed(0)} m`,pad,H-pad);}
 // ---------- EXIF ----------
 $('exifIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
