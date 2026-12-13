@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OrtoPlan — missões KMZ para DJI Fly</title>
+<meta name="description" content="Planejador gratuito de missões de waypoints para ortofoto e modelos 3D. Gera KMZ (DJI WPML) para o app DJI Fly.">
+<meta name="theme-color" content="#161b21">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+:root{color-scheme:dark;--bg:#0e1216;--panel:#161b21;--panel2:#1d242c;--line:#29313b;--ink:#eef2f6;--mute:#94a1ae;--acc:#22c7d9;--acc-ink:#03262b;--warn:#ffb020;--bad:#ff5a5f;--ok:#3ddc97;--field:#0f1419;--hh:64px;--r:10px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- header ---------- */
+#top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 18px;padding:10px 18px;padding-top:max(10px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line);z-index:1100}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:38px;height:38px;flex:none}
+.brand b{display:block;font-size:21px;line-height:1.05;letter-spacing:-.01em}
+.brand b i{font-style:normal;color:var(--acc)}
+.brand small{display:block;color:var(--mute);font-size:12px;line-height:1.2}
+#nav{display:flex;gap:4px;justify-content:center;overflow-x:auto;scrollbar-width:none;padding:2px}
+#nav::-webkit-scrollbar{display:none}
+#nav button{flex:none;display:flex;align-items:center;gap:7px;background:none;border:0;color:var(--mute);padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:500;min-height:40px;transition:background .15s,color .15s}
+#nav button svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nav button:hover{color:var(--ink);background:var(--panel2)}
+#nav button[aria-selected=true]{background:var(--acc);color:var(--acc-ink);font-weight:600;box-shadow:0 2px 10px #22c7d940}
+.acts{display:flex;gap:8px;justify-content:flex-end}
+.acts svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- layout ---------- */
+#app{flex:1;min-height:0;display:grid;grid-template-columns:410px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+#sidebar{grid-row:1/3;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:thin}
+.tabs{padding:16px 18px 56px;max-width:720px;margin:0 auto}
+#map{grid-column:2;background:#0b0e11;min-height:0}
+#stats{grid-column:2;background:var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;border-top:1px solid var(--line)}
+@media(max-width:1200px){
+  #top{grid-template-columns:auto minmax(0,1fr)}
+  #nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;margin:0 -6px}
+  #app{grid-template-columns:350px minmax(0,1fr)}
+}
+@media(max-width:860px){
+  body{display:block;overflow:visible;height:auto}
+  #top{position:sticky;top:0;padding:8px 12px 6px}
+  #app{display:flex;flex-direction:column}
+  #sidebar{order:3}#stats{order:2}
+  #map{order:1;flex:none;position:sticky;top:var(--hh);height:42vh;height:42svh;z-index:5;border-bottom:1px solid var(--line)}
+  #stats{display:flex;overflow-x:auto;scrollbar-width:none}
+  #stats::-webkit-scrollbar{display:none}
+  #stats .st{flex:none;min-width:112px}
+  #sidebar{border:0;overflow:visible}
+  .tabs{padding:14px 14px calc(40px + env(safe-area-inset-bottom))}
+}
+@media(max-width:520px){.acts .tx{display:none}.acts .btn{padding:8px 11px}.brand small{display:none}.brand b{font-size:19px}#nav button{padding:8px 11px}#nav button svg{display:none}}
+
+/* ---------- panel ---------- */
+section.tab{display:none;animation:fade .18s ease}section.tab.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h2{font-size:14px;color:var(--acc);margin:22px 0 8px;font-weight:600;display:flex;align-items:center;gap:8px}
+h2::after{content:"";flex:1;height:1px;background:var(--line)}
+section.tab>h2:first-child{margin-top:4px}
+label.f{display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;gap:10px;margin:8px 0}
+label.f>span{font-size:14.5px}
+label.f span small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
+input[type=number],input[type=text],input[type=search],select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;min-height:42px;transition:border-color .15s}
+input:hover,select:hover{border-color:#3a4450}
+input:focus-visible,select:focus-visible,button:focus-visible,label.btn:focus-within{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row.end{justify-content:flex-end}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:42px;font-weight:500;transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{padding:6px 11px;min-height:36px;font-size:14px}
+.note{color:var(--mute);font-size:13px;margin:8px 0}
+.chk{display:flex;gap:10px;align-items:center;margin:10px 0}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.types button{text-align:left;background:var(--field);border:1px solid var(--line);color:var(--ink);border-radius:var(--r);padding:10px;cursor:pointer;min-height:96px;transition:border-color .15s,background .15s}
+.types button:hover{border-color:#3a4450}
+.types button b{display:block;font-size:14px;margin-top:4px}
+.types button small{color:var(--mute);font-size:11.5px;line-height:1.25;display:block}
+.types button[aria-pressed=true]{border-color:var(--acc);background:#22c7d914;box-shadow:inset 0 0 0 1px var(--acc)}
+.types svg{width:28px;height:20px;stroke:var(--acc);fill:none;stroke-width:1.6}
+#warns{margin:0 0 12px}
+.w{border-left:3px solid var(--warn);background:#2a2416;padding:8px 11px;border-radius:6px;margin:5px 0;font-size:13.5px}
+.w.bad{border-color:var(--bad);background:#2c1b1d}.w.ok{border-color:var(--ok);background:#14281f}
+.parts{display:grid;gap:8px}
+.part{border:1px solid var(--line);background:var(--field);border-radius:var(--r);padding:10px 12px;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center}
+.part i{width:12px;height:12px;border-radius:3px}
+.part small{color:var(--mute);display:block;font-size:12px;overflow-wrap:anywhere}
+code{font:12.5px "IBM Plex Mono",monospace;background:var(--field);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+#search{display:flex;gap:8px}
+#sres button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;cursor:pointer;font-size:14px}
+canvas#prof{width:100%;height:150px;background:var(--field);border:1px solid var(--line);border-radius:8px}
+/* sobre */
+.about-hero{background:linear-gradient(135deg,#22c7d922,#22c7d905);border:1px solid #22c7d955;border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center}
+.about-hero svg{width:56px;height:56px;flex:none}
+.about-hero b{font-size:22px;display:block;line-height:1.1}
+.about-hero span{color:var(--mute);font-size:13.5px}
+.about-hero .pill,.pill{display:inline-block;background:var(--acc);color:var(--acc-ink);font-weight:600;font-size:12px;border-radius:999px;padding:2px 9px;margin-left:4px;vertical-align:2px}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:2px 0 10px 40px;font-size:14.5px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:13px;color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.card{background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-size:13.5px}
+.card b{display:block;font-size:14px;margin-bottom:2px}
+.card span{color:var(--mute)}
+ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px}.kv dt{color:var(--mute)}.kv dd{margin:0}
+
+/* ---------- stats ---------- */
+.st{background:var(--panel);padding:9px 14px}
+.st b{display:block;font-size:19px;font-weight:600;line-height:1.15;white-space:nowrap}
+.st span{color:var(--mute);font-size:12px}
+.st.hi b{color:var(--acc)}
+
+/* ---------- map ---------- */
+.leaflet-container{font:inherit;background:#0b0e11}
+.leaflet-bar{border:0!important;box-shadow:0 2px 10px #0007!important}
+.leaflet-bar a{background:var(--panel)!important;color:var(--ink)!important;border-bottom-color:var(--line)!important}
+.leaflet-bar a:hover{background:var(--panel2)!important}
+.leaflet-draw-toolbar a{background-color:#f4f6f8!important}
+.leaflet-control-layers{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:8px!important}
+.leaflet-control-attribution{background:#000a!important;color:#ccd!important}.leaflet-control-attribution a{color:#8fe6ef!important}
+.leaflet-control-scale-line{background:#000a!important;color:#fff!important;border-color:#fff!important}
+.hm{background:var(--acc);color:var(--acc-ink);border:2px solid #fff;border-radius:50%;width:28px!important;height:28px!important;margin:-14px 0 0 -14px!important;display:grid;place-items:center;font-weight:700;font-size:13px;box-shadow:0 2px 8px #0008}
+.ct{background:#ff3d9a;color:#fff;border:2px solid #fff;border-radius:50%;width:24px!important;height:24px!important;margin:-12px 0 0 -12px!important;display:grid;place-items:center;font-weight:700;font-size:12px}
+.lbl{background:#000b;color:#fff;border:0;border-radius:4px;padding:1px 6px;font-weight:600;font-size:11px;box-shadow:none}
+.lbl::before{display:none}
+#hintBar{position:fixed;z-index:1200;left:50%;top:calc(var(--hh) + 12px);transform:translateX(-50%);background:#000d;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;display:none;box-shadow:0 4px 14px #0008}
+
+/* ---------- modals ---------- */
+.modal{position:fixed;inset:0;z-index:2000;background:#000b;display:none;overflow:auto;padding:24px 12px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.modal.on{display:block}
+.modal .box{max-width:1000px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.modal .box.sm{max-width:440px;margin-top:12vh}
+.modal h3{margin:0 0 8px;font-size:20px}
+#sum .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+#sum h2.t{font-size:26px;color:var(--ink);margin:0 0 4px;line-height:1.1;display:block}#sum h2.t::after{display:none}
+#sum .sub{color:var(--mute);margin:0}
+#sumMap{height:380px;border-radius:var(--r);border:1px solid var(--line);margin:14px 0 4px}
+@media(max-width:600px){#sumMap{height:260px}#sum h2.t{font-size:22px}.modal .box{padding:14px}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:14px 0}
+.kpi{background:var(--field);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:24px;line-height:1.1;color:var(--acc)}
+.kpi span{color:var(--mute);font-size:12px}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:700px){.sgrid{grid-template-columns:1fr}}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:14px}
+.dl dt{color:var(--mute)}.dl dd{margin:0;font-weight:500}
+.pc{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;margin:8px 0;break-inside:avoid}
+@media(max-width:560px){.pc{grid-template-columns:1fr}}
+.pc svg{width:100%;height:auto;background:var(--field);border-radius:6px}
+.pc h3{margin:0 0 6px;font-size:16px}
+.chk2{margin:0;padding-left:20px}.chk2 li{margin:3px 0}
+#sum h4{margin:18px 0 6px;color:var(--acc);font-size:13.5px;font-weight:600}
+.foot{color:var(--mute);font-size:12px;margin-top:16px}
+@media print{body{overflow:visible;display:block;height:auto}#top,#app,#hintBar,#sum .noprint,#ask{display:none!important}#sum{position:static;background:#fff;padding:0;display:block!important}#sum .box{border:0;background:#fff;color:#000;max-width:none}#sum *{color:#000!important}.kpi,.pc svg{background:#f1f3f5!important}#sumMap{height:340px}}
+</style>
+</head>
+<body>
+<header id="top">
+<div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="110" fill="#22c7d9"/><path d="M120 140h272v58H120v58h272v58H120v58h272" fill="none" stroke="#03262b" stroke-width="30" stroke-linejoin="round"/><circle cx="120" cy="140" r="24" fill="#fff"/><circle cx="392" cy="372" r="24" fill="#fff"/></svg><div><b>Orto<i>Plan</i></b><small>Missões de ortofoto e 3D para o DJI Fly</small></div></div>
+<nav role="tablist" id="nav" aria-label="Seções">
+<button role="tab" data-t="area" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 6l6-2 6 2 4-1.5v13.5L16 20l-6-2-6 2z"/><path d="M10 4v14M16 6v14"/></svg>Área</button>
+<button role="tab" data-t="cam" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg>Câmera</button>
+<button role="tab" data-t="mis" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 5h16v4H4v4h16v4H4"/></svg>Missão</button>
+<button role="tab" data-t="voo" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 8l8 8M16 8l-8 8"/></svg>Voo</button>
+<button role="tab" data-t="ter" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2 19l6-9 4 5 3-4 7 8z"/></svg>Terreno</button>
+<button role="tab" data-t="exp" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Exportar</button>
+<button role="tab" data-t="sobre" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Sobre</button>
+</nav>
+<div class="acts">
+<button class="btn" id="newProj" type="button" title="Novo projeto"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg><span class="tx">Novo projeto</span></button>
+<button class="btn pri" id="sumBtn" type="button" title="Resumo do voo"><svg viewBox="0 0 24 24"><path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 12h8M8 16h5"/></svg><span class="tx">Resumo do voo</span></button>
+</div>
+</header>
+<div id="app">
+<aside id="sidebar">
+<div class="tabs">
+<div id="warns"></div>
+<section class="tab on" id="t-area">
+<h2>Tipo de missão</h2>
+<div class="types" id="types">
+<button data-v="grid" aria-pressed="true"><svg viewBox="0 0 26 18"><path d="M2 2h22v4H2v4h22v4H2"/></svg><b>Grade</b><small>Ortomosaico 2D, câmera a −90°</small></button>
+<button data-v="double" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M2 3h22M2 9h22M2 15h22M5 1v16M13 1v16M21 1v16"/></svg><b>Grade dupla</b><small>3D de terreno e construções</small></button>
+<button data-v="oblique" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M13 9 3 2M13 9l10-7M13 9 3 16M13 9l10 7M13 9v0"/><circle cx="13" cy="9" r="2"/></svg><b>Oblíqua 5×</b><small>Nadir + 4 oblíquas: 3D urbano</small></button>
+<button data-v="corridor" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M1 14 9 6l8 6 8-8M1 10l8-8 8 6 8-8"/></svg><b>Corredor</b><small>Estradas, rios, linhas</small></button>
+<button data-v="orbit" aria-pressed="false"><svg viewBox="0 0 26 18"><ellipse cx="13" cy="9" rx="11" ry="7"/><path d="M13 6v6"/></svg><b>Órbita</b><small>Estrutura/objeto em 3D, anéis</small></button>
+</div>
+
+<h2>Localizar</h2>
+<form id="search"><input type="search" id="q" placeholder="Cidade, endereço ou -12.52, -41.38"><button class="btn" type="submit">Ir</button></form>
+<div id="sres"></div>
+<div class="row"><button class="btn sm" id="gps" type="button">Minha posição</button></div>
+
+<h2>Área</h2>
+<p class="note" id="areaHint">Use as ferramentas no canto do mapa: polígono ou retângulo para grade, linha para corredor. Dá para editar os vértices depois.</p>
+<div class="row">
+<label class="btn sm" for="impArea">Importar KML/KMZ/GeoJSON</label><input type="file" id="impArea" accept=".kml,.kmz,.geojson,.json" hidden>
+<button class="btn sm" id="clearArea" type="button">Limpar área</button>
+</div>
+<label class="f"><span>Margem extra (m)<small>Expande a área para cobrir bem as bordas</small></span><input type="number" id="buffer" value="10" min="0" step="1"></label>
+
+<div id="corrBox" hidden>
+<h2>Corredor</h2>
+<label class="f"><span>Largura total (m)</span><input type="number" id="corrW" value="60" min="5" step="5"></label>
+</div>
+
+<div id="orbBox" hidden>
+<h2>Órbita</h2>
+<div class="row"><button class="btn sm" id="setCenter" type="button">Marcar centro no mapa</button></div>
+<label class="f"><span>Raio (m)</span><input type="number" id="orbR" value="30" min="3" step="1"></label>
+<label class="f"><span>Altitudes dos anéis (m)<small>Separe por vírgula. Ex.: 15, 30, 45</small></span><input type="text" id="orbAlts" value="20, 35, 50"></label>
+<label class="f"><span>Fotos por anel</span><input type="number" id="orbN" value="36" min="6" step="1"></label>
+<label class="f"><span>Altura do alvo (m)<small>Ponto para onde a câmera mira (ex.: meia altura do prédio)</small></span><input type="number" id="orbT" value="8" min="0" step="1"></label>
+</div>
+</section>
+
+<section class="tab" id="t-cam">
+<h2>Câmera</h2>
+<label class="f"><span>Perfil</span><select id="preset"></select></label>
+<label class="f"><span>Sensor largura (mm)</span><input type="number" id="sw" value="9.6" step="0.01"></label>
+<label class="f"><span>Sensor altura (mm)</span><input type="number" id="sh" value="7.2" step="0.01"></label>
+<label class="f"><span>Distância focal real (mm)</span><input type="number" id="foc" value="6.72" step="0.01"></label>
+<label class="f"><span>Imagem largura (px)</span><input type="number" id="iw" value="4032" step="1"></label>
+<label class="f"><span>Imagem altura (px)</span><input type="number" id="ih" value="3024" step="1"></label>
+<label class="f"><span>Tamanho médio da foto (MB)</span><input type="number" id="mb" value="6" step="0.5"></label>
+<label class="f"><span>Intervalo mínimo entre fotos (s)<small>Limita a velocidade no modo sem parada</small></span><input type="number" id="minInt" value="2" step="0.5"></label>
+<label class="f"><span>Obturador 1/x<small>Para checar borrão de movimento</small></span><input type="number" id="shut" value="1000" step="50"></label>
+<p class="note">Perfil do Lito X1: sensor 1/1.3″ 48 MP, FOV 82,1°, 24 mm equivalente (mesma óptica do Mini 4 Pro). Os valores em mm são estimados a partir dessas especificações. Para máxima precisão, confira o EXIF de uma foto sua (FocalLength e dimensões) e ajuste.</p>
+<div class="row"><label class="btn sm" for="exifIn">Ler EXIF de uma foto</label><input type="file" id="exifIn" accept="image/jpeg" hidden></div>
+<p class="note" id="exifOut"></p>
+</section>
+
+<section class="tab" id="t-mis">
+<h2>Altura e resolução</h2>
+<label class="f"><span>Altura de voo AGL (m)</span><input type="number" id="alt" value="60" min="5" max="500" step="1"></label>
+<label class="f"><span>GSD alvo (cm/px)<small>Mudar aqui recalcula a altura</small></span><input type="number" id="gsd" step="0.01"></label>
+<h2>Sobreposição</h2>
+<label class="f"><span>Frontal (%)</span><input type="number" id="front" value="80" min="10" max="95" step="1"></label>
+<label class="f"><span>Lateral (%)</span><input type="number" id="side" value="70" min="10" max="95" step="1"></label>
+<p class="note">Ortofoto: 75/65 já funciona. 3D, mata ou terreno com pouca textura: 80–85/70–75.</p>
+<h2>Direção das linhas</h2>
+<label class="f"><span>Rumo das linhas (°)<small>0 = norte, 90 = leste</small></span><input type="number" id="bearing" value="0" min="0" max="359" step="1"></label>
+<div class="row"><button class="btn sm" id="autoAng" type="button">Ângulo ótimo (menos linhas)</button><button class="btn sm" id="rot90" type="button">+90°</button></div>
+<h2>Gimbal</h2>
+<label class="f"><span>Pitch nadir (°)</span><input type="number" id="gNadir" value="-90" min="-90" max="0" step="1"></label>
+<label class="f"><span>Pitch oblíquo (°)<small>Grade dupla e oblíquas. Típico −60 a −70</small></span><input type="number" id="gObl" value="-65" min="-89" max="-20" step="1"></label>
+<h2>Disparo</h2>
+<label class="f"><span>Modo de foto</span><select id="pmode">
+<option value="stop">Parar e fotografar (mais nítido)</option>
+<option value="pass">Fotografar sem parar</option>
+<option value="dist">Disparo por distância (experimental)</option>
+</select></label>
+<label class="f"><span>Pairar antes da foto (s)<small>Só no modo parar. 0 desliga</small></span><input type="number" id="hover" value="0" min="0" max="5" step="0.5"></label>
+<label class="f"><span>Velocidade nas linhas (m/s)</span><input type="number" id="speed" value="5" min="1" max="15" step="0.5"></label>
+<p class="note">“Parar e fotografar” é o modo mais seguro no DJI Fly: cada foto é um waypoint. “Por distância” usa poucos waypoints e o gatilho <code>multipleDistance</code> do WPML; nem todo firmware do DJI Fly o executa, então teste numa área pequena antes.</p>
+</section>
+
+<section class="tab" id="t-voo">
+<h2>Decolagem</h2>
+<div class="row"><button class="btn sm" id="setHome" type="button">Marcar ponto de decolagem</button><button class="btn sm" id="clrHome" type="button">Usar 1º waypoint</button></div>
+<p class="note">A altitude no DJI Fly é relativa ao ponto de decolagem. Decole sempre do ponto marcado, principalmente com seguimento de terreno.</p>
+<h2>Limites</h2>
+<label class="f"><span>Tempo útil por bateria (min)<small>Lito X1: 36 min máx., ~23 típicos. Deixe reserva</small></span><input type="number" id="batt" value="18" min="3" max="50" step="1"></label>
+<label class="f"><span>Máx. waypoints por missão</span><input type="number" id="maxWp" value="200" min="10" max="65535" step="1"></label>
+<label class="f"><span>Velocidade de deslocamento (m/s)</span><input type="number" id="tspeed" value="10" min="1" max="15" step="0.5"></label>
+<label class="f"><span>Altura segura de decolagem (m)</span><input type="number" id="secH" value="20" min="2" max="120" step="1"></label>
+<h2>Ao terminar / sinal perdido</h2>
+<label class="f"><span>Ao terminar</span><select id="finish"><option value="goHome">Voltar para casa</option><option value="noAction">Pairar</option><option value="autoLand">Pousar no local</option><option value="gotoFirstWaypoint">Ir ao 1º waypoint</option></select></label>
+<label class="f"><span>Perda de sinal</span><select id="rcl"><option value="goBack">RTH</option><option value="hover">Pairar</option><option value="landing">Pousar</option><option value="continue">Continuar missão</option></select></label>
+<h2>Identificação do drone (WPML)</h2>
+<label class="f"><span>droneEnumValue</span><input type="text" id="enumV" value="68"></label>
+<label class="f"><span>droneSubEnumValue</span><input type="text" id="enumS" value="0"></label>
+<label class="f"><span>Namespace WPML</span><input type="text" id="ns" value="http://www.uav.com/wpmz/1.0.2"></label>
+<label class="f"><span>Formato do template.kml<small>O DJI Fly grava só a configuração; o Pilot 2 grava tudo</small></span><select id="tpl"><option value="fly">Estilo DJI Fly (mínimo)</option><option value="full">Completo (DJI Pilot 2)</option></select></label>
+<p class="note">Valores lidos de uma rota original do DJI Fly com o Lito X1 (RC 2): código 68/0 e namespace <code>uav.com/wpmz/1.0.2</code>. Importar uma rota sua na aba Exportar atualiza estes campos.</p>
+</section>
+
+<section class="tab" id="t-ter">
+<h2>Seguimento de terreno</h2>
+<label class="chk"><input type="checkbox" id="terr"> Manter altura constante sobre o terreno</label>
+<label class="f"><span>Amostragem nas linhas (m)<small>Usado no modo por distância</small></span><input type="number" id="tStep" value="40" min="10" step="5"></label>
+<div class="row"><button class="btn pri" id="getTerr" type="button">Consultar elevações</button></div>
+<p class="note" id="terrMsg">Usa o modelo digital de elevação Copernicus GLO-90 (resolução ~90 m) via Open-Meteo. Corrige morros e vales, mas não enxerga árvores, torres ou prédios: mantenha folga acima dos obstáculos.</p>
+<canvas id="prof" width="700" height="150"></canvas>
+<p class="note">Perfil: cinza = terreno, azul = voo, ambos relativos à decolagem.</p>
+</section>
+
+<section class="tab" id="t-exp">
+<h2>1. Calibrar com o DJI Fly</h2>
+<p class="note">No DJI Fly crie uma missão de waypoints qualquer (2 pontos bastam) e salve. Crie uma por parte da missão. Copie os <code>.kmz</code> de <code>Android/data/dji.go.v5/files/waypoint/</code> e importe aqui. O OrtoPlan lê o código do drone e usa os mesmos nomes de arquivo para você substituir.</p>
+<div class="row"><label class="btn" for="calIn">Importar KMZ do DJI Fly</label><input type="file" id="calIn" accept=".kmz" multiple hidden><button class="btn sm" id="calClr" type="button">Limpar</button></div>
+<p class="note" id="calOut">Nenhum KMZ de referência importado.</p>
+<div class="row"><button class="btn pri" id="sumBtn2" type="button">Ver resumo do voo</button></div>
+<h2>2. Nome</h2>
+<label class="f"><span>Nome da missão</span><input type="text" id="mname" value="missao"></label>
+<h2>3. Missões geradas</h2>
+<div class="parts" id="parts"><p class="note">Desenhe uma área para gerar.</p></div>
+<div class="row"><button class="btn pri" id="dlAll" type="button">Baixar todas (.zip)</button></div>
+<h2>Outros formatos</h2>
+<div class="row">
+<button class="btn sm" id="dlKml" type="button">KML (Google Earth)</button>
+<button class="btn sm" id="dlGeo" type="button">GeoJSON</button>
+<button class="btn sm" id="dlCsv" type="button">CSV dos waypoints</button>
+</div>
+<h2>Projeto</h2>
+<div class="row"><button class="btn sm" id="saveProj" type="button">Salvar projeto (.json)</button><label class="btn sm" for="loadProj">Abrir projeto</label><input type="file" id="loadProj" accept=".json" hidden></div>
+<p class="note">O projeto também fica salvo automaticamente neste navegador.</p>
+</section>
+
+<section class="tab" id="t-sobre">
+<div class="about-hero"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="110" fill="#22c7d9"/><path d="M120 140h272v58H120v58h272v58H120v58h272" fill="none" stroke="#03262b" stroke-width="30" stroke-linejoin="round"/><circle cx="120" cy="140" r="24" fill="#fff"/><circle cx="392" cy="372" r="24" fill="#fff"/></svg>
+<div><b>OrtoPlan <span class="pill" id="ver"></span></b><span>Planejador gratuito de missões de waypoints para ortofoto e modelos 3D, com exportação em KMZ (DJI WPML) para o app DJI Fly. Roda inteiro no navegador.</span></div></div>
+
+<h2>Como usar</h2>
+<ol class="steps">
+<li><b>Escolha o tipo de missão</b> na aba Área: Grade para ortofoto, Grade dupla ou Oblíqua 5× para 3D, Corredor para estradas e rios, Órbita para uma estrutura.</li>
+<li><b>Desenhe a área</b> com as ferramentas do mapa (polígono, retângulo ou linha), ou importe um KML/KMZ/GeoJSON. Os vértices podem ser editados depois.</li>
+<li><b>Confira a câmera</b> (perfil Lito X1 12 MP) e ajuste, na aba Missão, altura ou GSD, sobreposições, gimbal e modo de foto.</li>
+<li><b>Marque a decolagem</b> na aba Voo e defina bateria, ação ao terminar e perda de sinal. Se o terreno for acidentado, use a aba Terreno.</li>
+<li><b>No DJI Fly (RC 2)</b> crie uma rota simples de 2 pontos para cada parte da missão e salve.</li>
+<li><b>Copie essas rotas</b> do RC 2 pelo PC (<code>Armazenamento interno\Android\data\dji.go.v5\files\waypoint</code>) e importe-as em Exportar → Calibrar.</li>
+<li><b>Baixe as missões</b>: elas saem com os mesmos nomes das rotas. Substitua os arquivos originais nas mesmas pastas e reabra o DJI Fly.</li>
+<li><b>Abra o Resumo do voo</b>, confira tudo no app e voe. O resumo pode ser impresso ou salvo em PDF.</li>
+</ol>
+
+<h2>Tipos de missão</h2>
+<div class="cards">
+<div class="card"><b>Grade</b><span>Linhas paralelas, câmera a −90°. Ortomosaico e MDS.</span></div>
+<div class="card"><b>Grade dupla</b><span>Duas grades cruzadas com câmera inclinada. 3D de terreno e construções.</span></div>
+<div class="card"><b>Oblíqua 5×</b><span>Nadir + 4 passadas oblíquas. 3D urbano detalhado (muitas fotos).</span></div>
+<div class="card"><b>Corredor</b><span>Faixa ao longo de uma linha: estradas, rios, cercas.</span></div>
+<div class="card"><b>Órbita</b><span>Anéis em volta de um ponto, câmera mirando o alvo. 3D de objetos.</span></div>
+</div>
+
+<h2>Câmera no DJI Fly</h2>
+<ul class="plain">
+<li>Proporção <b>4:3</b> (não 16:9), <b>12 MP</b>, <b>JPEG</b>.</li>
+<li>Balanço de branco fixo (ex.: Ensolarado) para cores uniformes no mosaico.</li>
+<li>Obturador 1/500 ou mais rápido; ISO baixo. Foco automático funciona no modo “parar e fotografar”.</li>
+<li>Altura de RTH acima de prédios e árvores: no formato DJI Fly ela vem das configurações do app.</li>
+</ul>
+
+<h2>Processar as fotos</h2>
+<ul class="plain">
+<li><b>WebODM / OpenDroneMap</b>: ortomosaico, MDS/MDT, nuvem de pontos e malha 3D. Gratuito.</li>
+<li><b>Meshroom</b> ou <b>COLMAP</b>: modelos 3D de objetos (missão Órbita).</li>
+<li><b>QGIS</b>: medições e croquis sobre o ortomosaico GeoTIFF.</li>
+</ul>
+
+<h2>Segurança</h2>
+<p class="note" style="font-size:14px">Limite usual de 120 m acima do solo. Voos profissionais, em área controlada ou perto de pessoas seguem as regras da ANAC e do DECEA (SARPAS). O OrtoPlan não verifica espaço aéreo, obstáculos nem vento: confira cada missão no app e teste missões novas em áreas pequenas.</p>
+
+<h2>Privacidade</h2>
+<p class="note" style="font-size:14px">Projetos e configurações ficam só neste navegador. Para buscar endereços, elevações e imagens de mapa, o app consulta serviços públicos (Nominatim, Open-Meteo, Esri), enviando apenas o texto buscado ou as coordenadas.</p>
+
+<h2>Créditos</h2>
+<dl class="kv">
+<dt>Desenvolvedor</dt><dd>Leonardo de Oliveira da Costa</dd>
+<dt>Versão</dt><dd id="ver2"></dd>
+<dt>Mapas</dt><dd>Esri World Imagery, World Street Map e World Topo Map</dd>
+<dt>Elevação</dt><dd>Open-Meteo · Copernicus GLO-90</dd>
+<dt>Busca</dt><dd>Nominatim / OpenStreetMap</dd>
+<dt>Bibliotecas</dt><dd>Leaflet, Leaflet.draw, JSZip</dd>
+</dl>
+
+<h2>Novidades</h2>
+<dl class="kv">
+<dt>1.1.0</dt><dd>Novo visual responsivo, cabeçalho com abas, aba Sobre, Novo projeto, mapa no Resumo do voo, camadas Ruas e Topográfico estáveis, velocidade uniforme nas linhas.</dd>
+<dt>1.0.0</dt><dd>Grade, grade dupla, oblíqua, corredor, órbita, terreno, divisão por bateria, calibração com o DJI Fly, resumo do voo.</dd>
+</dl>
+</section>
+
+</div>
+</aside>
+<div id="map" role="application" aria-label="Mapa da missão"></div>
+<div id="stats"><div class="st"><b>—</b><span>Desenhe uma área no mapa</span></div></div>
+</div>
+<div id="hintBar" role="status"></div>
+<div id="sum" class="modal" role="dialog" aria-modal="true" aria-labelledby="sumT"><div class="box" id="sumBox"></div></div>
+<div id="ask" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askT"><div class="box sm"><h3 id="askT"></h3><p id="askP" class="note" style="font-size:14.5px"></p><div class="row end"><button class="btn" id="askNo" type="button">Cancelar</button><button class="btn pri" id="askOk" type="button">OK</button></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+/*CORE-START*/
+const RE=6378137,D2R=Math.PI/180,R2D=180/Math.PI;
+function proj(lat0,lon0){const k=Math.cos(lat0*D2R);return{
+  f:(la,lo)=>[(lo-lon0)*D2R*RE*k,(la-lat0)*D2R*RE],
+  i:(x,y)=>[lat0+y/(RE*D2R),lon0+x/(RE*D2R*k)]}}
+const dst=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function rot(p,a){const c=Math.cos(a),s=Math.sin(a);return[p[0]*c-p[1]*s,p[0]*s+p[1]*c]}
+function pArea(P){let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];s+=a[0]*b[1]-b[0]*a[1]}return s/2}
+function pPerim(P){let s=0;for(let i=0;i<P.length;i++)s+=dst(P[i],P[(i+1)%P.length]);return s}
+function bearingOf(a,b){return(Math.atan2(b[0]-a[0],b[1]-a[1])*R2D+360)%360}
+function dedupe(P,closed){const o=[];for(const p of P){if(!o.length||dst(o[o.length-1],p)>0.01)o.push(p)}if(closed&&o.length>2&&dst(o[0],o[o.length-1])<0.01)o.pop();return o}
+function offsetPoly(P,d){
+  if(!d||P.length<3)return P.slice();
+  const Q=pArea(P)<0?P.slice().reverse():P.slice(),n=Q.length,out=[];
+  for(let i=0;i<n;i++){
+    const p=Q[(i-1+n)%n],c=Q[i],q=Q[(i+1)%n];
+    let e1=[c[0]-p[0],c[1]-p[1]],e2=[q[0]-c[0],q[1]-c[1]];
+    const l1=Math.hypot(e1[0],e1[1])||1,l2=Math.hypot(e2[0],e2[1])||1;
+    e1=[e1[0]/l1,e1[1]/l1];e2=[e2[0]/l2,e2[1]/l2];
+    const n1=[e1[1],-e1[0]],n2=[e2[1],-e2[0]];
+    let b=[n1[0]+n2[0],n1[1]+n2[1]];const bl=Math.hypot(b[0],b[1]);
+    b=bl<1e-9?n1:[b[0]/bl,b[1]/bl];
+    const m=d/Math.max(0.25,b[0]*n1[0]+b[1]*n1[1]);
+    out.push([c[0]+b[0]*m,c[1]+b[1]*m]);
+  }
+  return out;
+}
+function scanX(P,y){const xs=[],n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if((a[1]<=y)!==(b[1]<=y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}xs.sort((u,v)=>u-v);const r=[];for(let i=0;i+1<xs.length;i+=2)r.push([xs[i],xs[i+1]]);return r}
+function widthAt(P,bearing){const phi=(bearing-90)*D2R;let a=Infinity,b=-Infinity;for(const p of P){const y=rot(p,phi)[1];a=Math.min(a,y);b=Math.max(b,y)}return b-a}
+function bestBearing(P){let best=0,bw=Infinity;for(let t=0;t<180;t++){const w=widthAt(P,t);if(w<bw-1e-6){bw=w;best=t}}return best}
+function gridRows(P,bearing,sp){
+  const phi=(bearing-90)*D2R,Q=P.map(p=>rot(p,phi));
+  let y0=Infinity,y1=-Infinity;for(const p of Q){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+  const n=Math.max(1,Math.ceil((y1-y0)/sp-1e-9)+1),st=(y0+y1)/2-(n-1)*sp/2,rows=[];
+  for(let k=0;k<n;k++){
+    const y=st+k*sp,ys=[];
+    for(let j=0;j<=8;j++){const v=y-sp/2+sp*j/8;if(v>y0&&v<y1)ys.push(v)}
+    if(!ys.length)ys.push(Math.min(y1-1e-6,Math.max(y0+1e-6,y)));
+    const all=[].concat(...ys.map(v=>scanX(Q,v))).sort((u,v)=>u[0]-v[0]),iv=[];
+    for(const r of all){const l=iv[iv.length-1];if(l&&r[0]<=l[1]+1e-6)l[1]=Math.max(l[1],r[1]);else iv.push(r.slice())}
+    if(iv.length)rows.push(iv.filter(([a,b])=>b-a>0.5).map(([a,b])=>[rot([a,y],-phi),rot([b,y],-phi)]));
+  }
+  return rows;
+}
+function serpentine(rows,revRows,revFirst){
+  const R=revRows?rows.slice().reverse():rows,out=[];
+  R.forEach((iv,k)=>{let L=iv.map(s=>s.slice());if((k%2===1)!==revFirst)L=L.reverse().map(s=>s.slice().reverse());L.forEach(s=>out.push(s))});
+  return out;
+}
+function bestSerp(rows,from){
+  let best=null,bd=Infinity;
+  for(const rr of[false,true])for(const rf of[false,true]){const s=serpentine(rows,rr,rf);if(!s.length)continue;const d=from?dst(from,s[0][0]):(rr||rf?1:0);if(d<bd){bd=d;best=s}}
+  return best||[];
+}
+function polyLen(L){let s=0;for(let i=1;i<L.length;i++)s+=dst(L[i-1],L[i]);return s}
+function pointAt(L,s){for(let i=1;i<L.length;i++){const d=dst(L[i-1],L[i]);if(s<=d+1e-9||i===L.length-1){const t=d?Math.min(1,s/d):0;return{p:[L[i-1][0]+(L[i][0]-L[i-1][0])*t,L[i-1][1]+(L[i][1]-L[i-1][1])*t],h:bearingOf(L[i-1],L[i])}}s-=d}return{p:L[L.length-1],h:0}}
+function sampleLine(L,sp){const T=polyLen(L),n=Math.max(2,Math.ceil(T/sp-1e-9)+1),st=T/(n-1),o=[];for(let k=0;k<n;k++)o.push(pointAt(L,k*st));return o}
+function densify(L,step){const o=[L[0]];for(let i=1;i<L.length;i++){const d=dst(L[i-1],L[i]),n=Math.max(1,Math.ceil(d/step));for(let k=1;k<=n;k++)o.push([L[i-1][0]+(L[i][0]-L[i-1][0])*k/n,L[i-1][1]+(L[i][1]-L[i-1][1])*k/n])}return o}
+function offsetLine(L,d){
+  const n=L.length,o=[];
+  for(let i=0;i<n;i++){
+    const nv=[];
+    if(i>0){const e=[L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]],l=Math.hypot(e[0],e[1])||1;nv.push([-e[1]/l,e[0]/l])}
+    if(i<n-1){const e=[L[i+1][0]-L[i][0],L[i+1][1]-L[i][1]],l=Math.hypot(e[0],e[1])||1;nv.push([-e[1]/l,e[0]/l])}
+    let b=nv.reduce((a,v)=>[a[0]+v[0],a[1]+v[1]],[0,0]);const bl=Math.hypot(b[0],b[1]);b=bl<1e-9?nv[0]:[b[0]/bl,b[1]/bl];
+    const m=d/Math.max(0.25,b[0]*nv[0][0]+b[1]*nv[0][1]);
+    o.push([L[i][0]+b[0]*m,L[i][1]+b[1]*m]);
+  }
+  return o;
+}
+function extendLine(L,e){if(!e||L.length<2)return L;const o=L.map(p=>p.slice());const a=o[0],b=o[1],l1=dst(a,b)||1;o[0]=[a[0]-(b[0]-a[0])/l1*e,a[1]-(b[1]-a[1])/l1*e];const z=o[o.length-1],y=o[o.length-2],l2=dst(y,z)||1;o[o.length-1]=[z[0]+(z[0]-y[0])/l2*e,z[1]+(z[1]-y[1])/l2*e];return o}
+function camera(P,alt){const W=alt*P.sw/P.f,H=alt*P.sh/P.f;return{W,H,gsd:P.sw*alt*100/(P.f*P.iw),lineSp:W*(1-P.side/100),photoSp:H*(1-P.front/100)}}
+
+function buildPlan(G,P){
+  const warns=[],t=P.type;
+  let origin;
+  if(t==='orbit'){origin=G.center||(G.poly&&[G.poly.reduce((s,p)=>s+p[0],0)/G.poly.length,G.poly.reduce((s,p)=>s+p[1],0)/G.poly.length]);if(!origin)return{err:'Marque o centro da órbita (aba Área) ou desenhe uma área.'}}
+  else if(t==='corridor'){if(!G.line||G.line.length<2)return{err:'Desenhe uma linha (polilinha) para o corredor.'};origin=G.line[0]}
+  else{if(!G.poly||G.poly.length<3)return{err:'Desenhe um polígono ou retângulo no mapa.'};origin=[G.poly.reduce((s,p)=>s+p[0],0)/G.poly.length,G.poly.reduce((s,p)=>s+p[1],0)/G.poly.length]}
+  const pr=proj(origin[0],origin[1]);
+  let home=G.home?pr.f(G.home[0],G.home[1]):null;
+  const cam=camera(P,P.alt),lines=[];
+  let polyE=null,bufE=null,areaM2=0;
+  if(['grid','double','oblique'].includes(t)){
+    polyE=dedupe(G.poly.map(p=>pr.f(p[0],p[1])),true);
+    if(polyE.length<3)return{err:'Polígono inválido.'};
+    areaM2=Math.abs(pArea(polyE));bufE=offsetPoly(polyE,P.buffer);
+    const b=P.bearing,go=P.gObl,off=P.alt/Math.tan(Math.abs(go)*D2R);
+    const passes=t==='grid'?[{b,g:P.gNadir,h:null}]
+      :t==='double'?[{b,g:go,h:null},{b:b+90,g:go,h:null}]
+      :[{b,g:P.gNadir,h:null},{b,g:go,h:b},{b,g:go,h:b+180},{b:b+90,g:go,h:b+90},{b:b+90,g:go,h:b+270}];
+    let cur=home;
+    passes.forEach((ps,pi)=>{
+      let B=bufE;
+      if(ps.h!=null){const s=Math.sin(ps.h*D2R),c=Math.cos(ps.h*D2R);B=bufE.map(p=>[p[0]-off*s,p[1]-off*c])}
+      const segs=bestSerp(gridRows(B,ps.b%360,cam.lineSp),cur);
+      segs.forEach(sg=>lines.push({pts:sg,pass:pi,g:ps.g,h:ps.h==null?null:(ps.h%360+360)%360,agl:P.alt,photo:true}));
+      if(segs.length)cur=segs[segs.length-1][1];
+    });
+  }else if(t==='corridor'){
+    const L=dedupe(G.line.map(p=>pr.f(p[0],p[1])),false);
+    if(L.length<2)return{err:'Linha inválida.'};
+    const n=P.corrW>cam.W?Math.ceil((P.corrW-cam.W)/cam.lineSp-1e-9)+1:1;
+    const offs=[];for(let k=0;k<n;k++)offs.push((k-(n-1)/2)*cam.lineSp);
+    let first=true;
+    offs.forEach((d,k)=>{let O=extendLine(offsetLine(L,d),P.buffer);if(k%2===1)O=O.slice().reverse();lines.push({pts:O,pass:0,g:P.gNadir,h:null,agl:P.alt,photo:true});first=false});
+    if(home&&lines.length&&dst(home,lines[0].pts[0])>dst(home,lines[0].pts[lines[0].pts.length-1])&&n%2===1){lines.forEach(l=>l.pts.reverse())}
+    areaM2=polyLen(L)*P.corrW;
+    polyE=L;
+  }else{
+    const c=pr.f(origin[0],origin[1]),R=P.orbR,alts=P.orbAlts.length?P.orbAlts:[P.alt];
+    const a0=home?bearingOf(c,home):180;
+    alts.forEach((al,ri)=>{
+      const pts=[],hs=[];
+      for(let k=0;k<P.orbN;k++){const a=(a0+k*360/P.orbN)%360;pts.push([c[0]+R*Math.sin(a*D2R),c[1]+R*Math.cos(a*D2R)]);hs.push((a+180)%360)}
+      const g=-Math.min(90,Math.max(0,Math.atan2(al-P.orbT,R)*R2D));
+      lines.push({pts,hs,pass:ri,g:Math.round(g*10)/10,h:'orbit',agl:al,photo:true,orbit:true});
+    });
+    areaM2=Math.PI*R*R;polyE=[c];
+  }
+  if(!lines.length)return{err:'A área é pequena demais para esses parâmetros.'};
+  // waypoints
+  lines.forEach((ln,li)=>{
+    let w;
+    if(ln.orbit){w=ln.pts.map((p,k)=>({p,h:ln.hs[k],photo:true}))}
+    else if(P.pmode==='dist'){const pts=P.terr?densify(ln.pts,P.tStep):ln.pts;w=pts.map((p,k)=>({p,h:bearingOf(k<pts.length-1?p:pts[k-1],k<pts.length-1?pts[k+1]:p),photo:false}))}
+    else w=sampleLine(ln.pts,cam.photoSp).map(s=>({p:s.p,h:s.h,photo:true}));
+    ln.wps=w.map((o,k)=>{const ll=pr.i(o.p[0],o.p[1]);return{orbit:!!ln.orbit,x:o.p[0],y:o.p[1],lat:ll[0],lon:ll[1],agl:ln.agl,alt:ln.agl,
+      hmode:ln.h==null?'followWayline':'smoothTransition',head:ln.h==null?o.h:(ln.h==='orbit'?o.h:ln.h),g:ln.g,photo:o.photo,line:li,first:k===0,last:k===w.length-1}});
+  });
+  if(!home)home=[lines[0].wps[0].x,lines[0].wps[0].y];
+  const homeLL=pr.i(home[0],home[1]);
+  // split into parts
+  const est=ls=>estTime(ls,P,home);
+  const parts=[];let cur=[];
+  const pieces=[];
+  lines.forEach(ln=>{if(ln.wps.length<=P.maxWp)pieces.push(ln);else{for(let i=0;i<ln.wps.length;i+=P.maxWp)pieces.push(Object.assign({},ln,{wps:ln.wps.slice(i,i+P.maxWp).map((w,k,a)=>Object.assign({},w,{first:k===0,last:k===a.length-1}))}))}});
+  pieces.forEach(ln=>{const cand=cur.concat([ln]);const nw=cand.reduce((s,l)=>s+l.wps.length,0);
+    if(cur.length&&(nw>P.maxWp||est(cand).t>P.batt*60)){parts.push(cur);cur=[ln]}else cur=cand});
+  if(cur.length)parts.push(cur);
+  const outParts=parts.map(ls=>{const e=est(ls);return{lines:ls,wps:[].concat(...ls.map(l=>l.wps)),t:e.t,d:e.d,photos:e.photos}});
+  // totals
+  const tot={t:0,d:0,photos:0,wps:0};
+  outParts.forEach(p=>{tot.t+=p.t;tot.d+=p.d;tot.photos+=p.photos;tot.wps+=p.wps.length});
+  if(P.pmode==='dist'&&t!=='orbit')tot.photos=Math.round(lines.reduce((s,l)=>s+polyLen(l.pts)/cam.photoSp+1,0));
+  // warnings
+  const blurV=0.5*cam.gsd/100*P.shut;
+  if(t!=='orbit'&&P.alt>120)warns.push(['bad',`Altura ${P.alt} m acima do limite usual de 120 m AGL.`]);
+  if(t==='orbit'&&Math.max(...P.orbAlts)>120)warns.push(['bad','Algum anel passa de 120 m AGL.']);
+  if(P.pmode!=='stop'&&P.speed>blurV)warns.push(['warn',`Com obturador 1/${P.shut} e GSD ${cam.gsd.toFixed(2)} cm, a velocidade máxima sem borrão é ${blurV.toFixed(1)} m/s.`]);
+  if(P.pmode!=='stop'&&t!=='orbit'){const vi=cam.photoSp/P.minInt;if(P.speed>vi)warns.push(['bad',`Velocidade alta para o intervalo de ${P.minInt} s entre fotos: use no máximo ${vi.toFixed(1)} m/s.`])}
+  if(P.pmode==='dist')warns.push(['warn','Disparo por distância é experimental no DJI Fly. Teste antes numa área pequena.']);
+  if(outParts.some(p=>p.t>P.batt*60))warns.push(['warn','Uma parte ainda passa do tempo de bateria (área longe da decolagem?).']);
+  if(t!=='orbit'&&cam.photoSp<1)warns.push(['warn','Fotos a menos de 1 m de distância: reduza a sobreposição frontal ou suba a altura.']);
+  if(t==='oblique'&&P.alt/Math.tan(Math.abs(P.gObl)*D2R)>150)warns.push(['warn','O deslocamento das passadas oblíquas passa de 150 m: suba o pitch oblíquo ou baixe a altura.']);
+  return{pr,lines,parts:outParts,home,homeLL,cam,polyE,bufE,areaM2,tot,warns};
+}
+function estTime(ls,P,home){
+  const w=[].concat(...ls.map(l=>l.wps));if(!w.length)return{t:0,d:0,photos:0};
+  let d=0,t=0,photos=0;
+  for(let i=1;i<w.length;i++){const s=dst([w[i-1].x,w[i-1].y],[w[i].x,w[i].y]);d+=s;t+=s/P.speed}
+  w.forEach(x=>{if(x.photo){photos++;t+=P.pmode==='stop'?2.2+P.hover:0.2}if(x.first||x.last)t+=P.pmode==='stop'?0:3});
+  const mx=Math.max(...w.map(x=>x.alt));
+  const tr=dst(home,[w[0].x,w[0].y])+dst([w[w.length-1].x,w[w.length-1].y],home);
+  t+=tr/P.tspeed+mx/4+mx/3+25;
+  return{t,d:d+tr,photos};
+}
+function applyAlt(plan,elev,homeElev){
+  let ok=homeElev!=null,miss=0;
+  plan.parts.forEach(p=>p.wps.forEach(w=>{w.ground=null;
+    if(ok){const e=elev(w.lat,w.lon);if(e==null){miss++;w.alt=w.agl}else{w.ground=e-homeElev;w.alt=Math.round((w.agl+e-homeElev)*10)/10}}else w.alt=w.agl}));
+  return ok&&!miss;
+}
+const esc=s=>String(s).replace(/[<>&'"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
+const f6=v=>(+v).toFixed(6),f2=v=>(Math.round(v*100)/100).toString();
+const h180=h=>{let a=((h%360)+360)%360;if(a>180)a-=360;return Math.round(a*10)/10};
+function wpmlParts(part,P,ns,enumV,enumS){
+  const W=part.wps,stopTurn='toPointAndStopWithDiscontinuityCurvature',passTurn='toPointAndPassWithContinuityCurvature';
+  let gid=0,aid=0,lastG=null;
+  const act=(func,param)=>`<wpml:action><wpml:actionId>${aid++}</wpml:actionId><wpml:actionActuatorFunc>${func}</wpml:actionActuatorFunc><wpml:actionActuatorFuncParam>${param}</wpml:actionActuatorFuncParam></wpml:action>`;
+  const gim=g=>act('gimbalRotate',`<wpml:gimbalHeadingYawBase>aircraft</wpml:gimbalHeadingYawBase><wpml:gimbalRotateMode>absoluteAngle</wpml:gimbalRotateMode><wpml:gimbalPitchRotateEnable>1</wpml:gimbalPitchRotateEnable><wpml:gimbalPitchRotateAngle>${g}</wpml:gimbalPitchRotateAngle><wpml:gimbalRollRotateEnable>0</wpml:gimbalRollRotateEnable><wpml:gimbalRollRotateAngle>0</wpml:gimbalRollRotateAngle><wpml:gimbalYawRotateEnable>0</wpml:gimbalYawRotateEnable><wpml:gimbalYawRotateAngle>0</wpml:gimbalYawRotateAngle><wpml:gimbalRotateTimeEnable>0</wpml:gimbalRotateTimeEnable><wpml:gimbalRotateTime>0</wpml:gimbalRotateTime><wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>`);
+  const photo=()=>act('takePhoto','<wpml:payloadPositionIndex>0</wpml:payloadPositionIndex><wpml:useGlobalPayloadLensIndex>0</wpml:useGlobalPayloadLensIndex>');
+  const hover=s=>act('hover',`<wpml:hoverTime>${s}</wpml:hoverTime>`);
+  const group=(s,e,trig,acts)=>{aid=0;const a=acts();return `<wpml:actionGroup><wpml:actionGroupId>${gid++}</wpml:actionGroupId><wpml:actionGroupStartIndex>${s}</wpml:actionGroupStartIndex><wpml:actionGroupEndIndex>${e}</wpml:actionGroupEndIndex><wpml:actionGroupMode>sequence</wpml:actionGroupMode><wpml:actionTrigger>${trig}</wpml:actionTrigger>${a}</wpml:actionGroup>`};
+  const reach='<wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>';
+  const groups=W.map((w,i)=>{
+    const out=[];const needG=lastG!==w.g;lastG=w.g;
+    if(P.pmode==='dist'&&!w.orbit){
+      if(needG)out.push(group(i,i,reach,()=>gim(w.g)));
+      if(w.first){let e=i;while(e<W.length-1&&!W[e].last)e++;
+        out.push(group(i,e,`<wpml:actionTriggerType>multipleDistance</wpml:actionTriggerType><wpml:actionTriggerParam>${f2(part.photoSp)}</wpml:actionTriggerParam>`,()=>photo()))}
+    }else if(w.photo||needG){
+      out.push(group(i,i,reach,()=>(needG?gim(w.g):'')+(w.photo&&P.pmode==='stop'&&P.hover>0?hover(P.hover):'')+(w.photo?photo():'')));
+    }
+    return out.join('');
+  });
+  const turnOf=w=>(P.pmode==='stop'||w.first||w.last)?stopTurn:passTurn;
+  const pm=(w,i,tpl)=>{
+    const he=h180(w.head),en=w.hmode==='followWayline'?0:1,tm=turnOf(w);
+    const headP=`<wpml:waypointHeadingParam><wpml:waypointHeadingMode>${w.hmode}</wpml:waypointHeadingMode><wpml:waypointHeadingAngle>${he}</wpml:waypointHeadingAngle><wpml:waypointPoiPoint>0.000000,0.000000,0.000000</wpml:waypointPoiPoint><wpml:waypointHeadingAngleEnable>${en}</wpml:waypointHeadingAngleEnable><wpml:waypointHeadingPathMode>followBadArc</wpml:waypointHeadingPathMode><wpml:waypointHeadingPoiIndex>0</wpml:waypointHeadingPoiIndex></wpml:waypointHeadingParam>`;
+    const turnP=`<wpml:waypointTurnParam><wpml:waypointTurnMode>${tm}</wpml:waypointTurnMode><wpml:waypointTurnDampingDist>0</wpml:waypointTurnDampingDist></wpml:waypointTurnParam>`;
+    const gimP=`<wpml:waypointGimbalHeadingParam><wpml:waypointGimbalPitchAngle>${w.g}</wpml:waypointGimbalPitchAngle><wpml:waypointGimbalYawAngle>0</wpml:waypointGimbalYawAngle></wpml:waypointGimbalHeadingParam>`;
+    const sp=P.speed;
+    return `
+<Placemark><Point><coordinates>${w.lon.toFixed(8)},${w.lat.toFixed(8)}</coordinates></Point><wpml:index>${i}</wpml:index>`+
+    (tpl?`<wpml:ellipsoidHeight>${w.alt}</wpml:ellipsoidHeight><wpml:height>${w.alt}</wpml:height><wpml:useGlobalHeight>0</wpml:useGlobalHeight><wpml:useGlobalSpeed>0</wpml:useGlobalSpeed><wpml:waypointSpeed>${sp}</wpml:waypointSpeed><wpml:useGlobalHeadingParam>0</wpml:useGlobalHeadingParam>${headP}<wpml:useGlobalTurnParam>0</wpml:useGlobalTurnParam>${turnP}<wpml:useStraightLine>1</wpml:useStraightLine>${groups[i]}${gimP}<wpml:isRisky>0</wpml:isRisky>`
+         :`<wpml:executeHeight>${w.alt}</wpml:executeHeight><wpml:waypointSpeed>${sp}</wpml:waypointSpeed>${headP}${turnP}<wpml:useStraightLine>1</wpml:useStraightLine>${groups[i]}${gimP}`)+`</Placemark>`;
+  };
+  const now=Date.now();
+  const mc=`<wpml:missionConfig><wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode><wpml:finishAction>${P.finish}</wpml:finishAction><wpml:exitOnRCLost>${P.rcl==='continue'?'goContinue':'executeLostAction'}</wpml:exitOnRCLost><wpml:executeRCLostAction>${P.rcl==='continue'?'goBack':P.rcl}</wpml:executeRCLostAction>${P.tpl==='fly'?'':`<wpml:takeOffSecurityHeight>${P.secH}</wpml:takeOffSecurityHeight>`}<wpml:globalTransitionalSpeed>${P.tspeed}</wpml:globalTransitionalSpeed>${P.tpl==='fly'?'':`<wpml:globalRTHHeight>${Math.max(P.secH,Math.ceil(Math.max(...W.map(w=>w.alt))))}</wpml:globalRTHHeight>`}<wpml:droneInfo><wpml:droneEnumValue>${esc(enumV)}</wpml:droneEnumValue><wpml:droneSubEnumValue>${esc(enumS)}</wpml:droneSubEnumValue></wpml:droneInfo></wpml:missionConfig>`;
+  const head=`<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="${esc(ns)}">
+<Document>
+`;
+  const template=P.tpl==='fly'?head+`<wpml:author>fly</wpml:author><wpml:createTime>${now}</wpml:createTime><wpml:updateTime>${now}</wpml:updateTime>
+${mc}
+</Document>
+</kml>
+`:head+`<wpml:author>OrtoPlan</wpml:author><wpml:createTime>${now}</wpml:createTime><wpml:updateTime>${now}</wpml:updateTime>
+${mc}
+<Folder><wpml:templateType>waypoint</wpml:templateType><wpml:templateId>0</wpml:templateId><wpml:waylineCoordinateSysParam><wpml:coordinateMode>WGS84</wpml:coordinateMode><wpml:heightMode>relativeToStartPoint</wpml:heightMode></wpml:waylineCoordinateSysParam><wpml:autoFlightSpeed>${P.speed}</wpml:autoFlightSpeed><wpml:globalHeight>${W[0].alt}</wpml:globalHeight><wpml:caliFlightEnable>0</wpml:caliFlightEnable><wpml:gimbalPitchMode>usePointSetting</wpml:gimbalPitchMode><wpml:globalWaypointHeadingParam><wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode><wpml:waypointHeadingAngle>0</wpml:waypointHeadingAngle><wpml:waypointPoiPoint>0.000000,0.000000,0.000000</wpml:waypointPoiPoint><wpml:waypointHeadingPathMode>followBadArc</wpml:waypointHeadingPathMode><wpml:waypointHeadingPoiIndex>0</wpml:waypointHeadingPoiIndex></wpml:globalWaypointHeadingParam><wpml:globalWaypointTurnMode>${stopTurn}</wpml:globalWaypointTurnMode><wpml:globalUseStraightLine>1</wpml:globalUseStraightLine>${W.map((w,i)=>pm(w,i,true)).join('')}
+</Folder>
+</Document>
+</kml>
+`;
+  const waylines=head+`${mc}
+<Folder><wpml:templateId>0</wpml:templateId><wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode><wpml:waylineId>0</wpml:waylineId><wpml:distance>${Math.round(part.d)}</wpml:distance><wpml:duration>${Math.round(part.t)}</wpml:duration><wpml:autoFlightSpeed>${P.speed}</wpml:autoFlightSpeed>${W.map((w,i)=>pm(w,i,false)).join('')}
+</Folder>
+</Document>
+</kml>
+`;
+  return{template,waylines};
+}
+/*CORE-END*/
+
+{
+const $=id=>document.getElementById(id);
+const num=id=>parseFloat($(id).value);
+const COLORS=['#19c3d6','#ff3d9a','#ffd23f','#7cff6b','#b38cff','#ff8a3d','#4da3ff','#ff5a5f'];
+const PRESETS={
+  litoX1_12:{n:'DJI Lito X1 — 12 MP',sw:9.6,sh:7.2,f:6.72,iw:4032,ih:3024,mb:6,mi:2},
+  litoX1_48:{n:'DJI Lito X1 — 48 MP',sw:9.6,sh:7.2,f:6.72,iw:8064,ih:6048,mb:18,mi:5},
+  mini4:{n:'DJI Mini 4 Pro — 12 MP',sw:9.6,sh:7.2,f:6.72,iw:4032,ih:3024,mb:6,mi:2},
+  m3t:{n:'DJI Mavic 3T — grande-angular (estimado)',sw:6.4,sh:4.8,f:4.4,iw:8000,ih:6000,mb:12,mi:2},
+  custom:{n:'Personalizado'}
+};
+const S={type:'grid',center:null,home:null,cal:[],elev:new Map(),plan:null,pick:null};
+// ---------- tabs ----------
+const VERSION='1.1.0';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
+const mobile=()=>matchMedia('(max-width:860px)').matches;
+function showTab(t){
+  document.querySelectorAll('#nav button').forEach(x=>{const on=x.dataset.t===t;x.setAttribute('aria-selected',on);if(on)x.scrollIntoView({block:'nearest',inline:'nearest'})});
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
+  if(t==='ter')drawProfile();
+  if(mobile()){const y=$('sidebar').getBoundingClientRect().top+scrollY-$('top').offsetHeight-$('map').offsetHeight;if(scrollY>y+4)scrollTo({top:y,behavior:'smooth'})}
+  else $('sidebar').scrollTop=0;
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
+new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('top').offsetHeight+'px')).observe($('top'));
+// ---------- dialogs ----------
+function ask(t,p,ok){return new Promise(res=>{$('askT').textContent=t;$('askP').textContent=p;$('askOk').textContent=ok||'Confirmar';$('ask').classList.add('on');
+  const done=v=>{$('ask').classList.remove('on');$('askOk').onclick=$('askNo').onclick=null;res(v)};$('askOk').onclick=()=>done(true);$('askNo').onclick=()=>done(false);$('askOk').focus()})}
+// ---------- map ----------
+const map=L.map('map',{zoomControl:true,preferCanvas:true}).setView([-12.52,-41.39],15);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagens © Esri, Maxar, Earthstar'});
+const osm=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Mapa © Esri, HERE, Garmin, OpenStreetMap'});
+const topo=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Topo © Esri, HERE, Garmin, USGS'});
+new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19});
+sat.addTo(map);labels.addTo(map);
+const showFp=L.layerGroup();
+L.control.layers({'Satélite':sat,'Ruas':osm,'Topográfico':topo},{'Nomes':labels,'Pegadas das fotos':showFp},{position:'topright'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const drawn=new L.FeatureGroup().addTo(map),planL=L.layerGroup().addTo(map);
+{const d=L.drawLocal;Object.assign(d.draw.toolbar.buttons,{polygon:'Desenhar polígono',rectangle:'Desenhar retângulo',polyline:'Desenhar linha (corredor)'});
+ d.draw.toolbar.actions={title:'Cancelar desenho',text:'Cancelar'};d.draw.toolbar.finish={title:'Concluir desenho',text:'Concluir'};d.draw.toolbar.undo={title:'Apagar o último ponto',text:'Desfazer ponto'};
+ d.draw.handlers.polygon.tooltip={start:'Toque para começar o polígono',cont:'Toque para o próximo vértice',end:'Toque no 1º ponto para fechar'};
+ d.draw.handlers.polyline.tooltip={start:'Toque para começar a linha',cont:'Toque para continuar',end:'Toque no último ponto para terminar'};
+ d.draw.handlers.rectangle.tooltip={start:'Arraste para desenhar o retângulo'};d.draw.handlers.simpleshape.tooltip={end:'Solte para terminar'};
+ d.edit.toolbar.actions={save:{title:'Salvar alterações',text:'Salvar'},cancel:{title:'Cancelar edição',text:'Cancelar'},clearAll:{title:'Apagar tudo',text:'Apagar tudo'}};
+ d.edit.toolbar.buttons={edit:'Editar vértices',editDisabled:'Nada para editar',remove:'Apagar',removeDisabled:'Nada para apagar'};
+ d.edit.handlers.edit.tooltip={text:'Arraste os vértices para editar',subtext:'Cancelar desfaz as mudanças'};d.edit.handlers.remove.tooltip={text:'Toque na área para apagar'};}
+map.addControl(new L.Control.Draw({position:'topleft',edit:{featureGroup:drawn},
+  draw:{polygon:{allowIntersection:false,showArea:false,shapeOptions:{color:'#fff',weight:2,fillOpacity:.08}},rectangle:{showArea:false,shapeOptions:{color:'#fff',weight:2,fillOpacity:.08}},polyline:{shapeOptions:{color:'#fff',weight:3}},circle:false,circlemarker:false,marker:false}}));
+map.on(L.Draw.Event.CREATED,e=>{drawn.clearLayers();drawn.addLayer(e.layer);
+  if(e.layerType==='polyline')setType('corridor');else if(S.type==='corridor')setType('grid');
+  if(S.type!=='orbit')S.center=null;regen();});
+map.on('draw:edited draw:deleted',regen);
+const icon=(c,t)=>L.divIcon({className:c,html:t,iconSize:null});
+let homeM=null,centerM=null;
+function placeHome(){if(homeM){map.removeLayer(homeM);homeM=null}if(S.home){homeM=L.marker(S.home,{icon:icon('hm','H'),draggable:true,zIndexOffset:1000}).addTo(map).bindTooltip('Decolagem');homeM.on('dragend',()=>{const p=homeM.getLatLng();S.home=[p.lat,p.lng];regen()})}}
+function placeCenter(){if(centerM){map.removeLayer(centerM);centerM=null}if(S.center&&S.type==='orbit'){centerM=L.marker(S.center,{icon:icon('ct','+'),draggable:true}).addTo(map).bindTooltip('Centro da órbita');centerM.on('dragend',()=>{const p=centerM.getLatLng();S.center=[p.lat,p.lng];regen()})}}
+function hint(t){const h=$('hintBar');h.textContent=t||'';h.style.display=t?'block':'none'}
+map.on('click',e=>{if(!S.pick)return;const p=[e.latlng.lat,e.latlng.lng];
+  if(S.pick==='home'){S.home=p;placeHome()}else{S.center=p;placeCenter()}S.pick=null;hint('');regen()});
+$('setHome').onclick=()=>{S.pick='home';hint('Toque no mapa onde o drone vai decolar')};
+$('clrHome').onclick=()=>{S.home=null;placeHome();regen()};
+$('setCenter').onclick=()=>{S.pick='center';hint('Toque no mapa no centro do objeto')};
+// ---------- type ----------
+function setType(v){S.type=v;document.querySelectorAll('#types button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('corrBox').hidden=v!=='corridor';$('orbBox').hidden=v!=='orbit';placeCenter();}
+$('types').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setType(b.dataset.v);
+  if(b.dataset.v==='double'&&num('front')<80){$('front').value=80;$('side').value=70}
+  regen()});
+// ---------- presets ----------
+$('preset').innerHTML=Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+$('preset').onchange=()=>{const p=PRESETS[$('preset').value];if(p.sw){$('sw').value=p.sw;$('sh').value=p.sh;$('foc').value=p.f;$('iw').value=p.iw;$('ih').value=p.ih;$('mb').value=p.mb;$('minInt').value=p.mi}syncGsd();regen()};
+['sw','sh','foc','iw','ih'].forEach(id=>$(id).addEventListener('input',()=>{$('preset').value='custom'}));
+function syncGsd(){const v=num('sw')*num('alt')*100/(num('foc')*num('iw'));if(isFinite(v))$('gsd').value=v.toFixed(2)}
+$('gsd').addEventListener('input',()=>{const g=num('gsd');if(g>0){$('alt').value=Math.round(g*num('foc')*num('iw')/(num('sw')*100));regenSoon()}});
+$('alt').addEventListener('input',syncGsd);
+// ---------- params ----------
+function readP(){return{type:S.type,buffer:num('buffer')||0,corrW:num('corrW')||50,orbR:num('orbR')||20,
+  orbAlts:$('orbAlts').value.split(/[;,\s]+/).map(Number).filter(v=>v>0),orbN:Math.max(3,num('orbN')|0),orbT:num('orbT')||0,
+  sw:num('sw'),sh:num('sh'),f:num('foc'),iw:num('iw'),ih:num('ih'),mb:num('mb')||6,minInt:num('minInt')||2,shut:num('shut')||1000,
+  alt:num('alt'),front:num('front'),side:num('side'),bearing:((num('bearing')||0)%360+360)%360,gNadir:num('gNadir'),gObl:Math.min(-20,num('gObl')||-65),
+  pmode:$('pmode').value,hover:num('hover')||0,speed:Math.max(1,num('speed')||5),tspeed:Math.max(1,num('tspeed')||10),
+  finish:$('finish').value,rcl:$('rcl').value,secH:num('secH')||20,batt:num('batt')||18,maxWp:Math.max(10,num('maxWp')|0),
+  enumV:$('enumV').value.trim(),enumS:$('enumS').value.trim()||'0',ns:$('ns').value.trim()||'http://www.uav.com/wpmz/1.0.2',tpl:$('tpl').value,
+  terr:$('terr').checked,tStep:num('tStep')||40,name:($('mname').value.trim()||'missao').replace(/[^\w\-. À-ÿ]/g,'_')}}
+function geom(){const G={home:S.home,center:S.center};drawn.eachLayer(l=>{
+  if(l instanceof L.Polygon){G.poly=l.getLatLngs()[0].map(p=>[p.lat,p.lng])}
+  else if(l instanceof L.Polyline){G.line=l.getLatLngs().map(p=>[p.lat,p.lng])}});return G}
+const ekey=(la,lo)=>la.toFixed(5)+','+lo.toFixed(5);
+// ---------- regen ----------
+let tmr=null;const regenSoon=()=>{clearTimeout(tmr);tmr=setTimeout(regen,180)};
+document.querySelectorAll('.tabs input:not([type=file]),.tabs select').forEach(el=>{if(el.id!=='gsd'&&el.id!=='q')el.addEventListener('input',regenSoon)});
+function regen(){
+  const P=readP();
+  if(!(P.sw>0&&P.sh>0&&P.f>0&&P.iw>0&&P.alt>0&&P.front<100&&P.side<100)){showWarns([['bad','Parâmetros de câmera ou sobreposição inválidos.']]);return}
+  const plan=buildPlan(geom(),P);
+  planL.clearLayers();showFp.clearLayers();
+  if(plan.err){S.plan=null;showWarns([['warn',plan.err]]);$('stats').innerHTML=`<div class="st"><b>—</b><span>${esc(plan.err)}</span></div>`;renderParts(null,P);save();return}
+  plan.photoSp=plan.cam.photoSp;plan.parts.forEach(p=>p.photoSp=plan.cam.photoSp);
+  const hk=ekey(plan.homeLL[0],plan.homeLL[1]);
+  const terrOk=P.terr?applyAlt(plan,(la,lo)=>S.elev.get(ekey(la,lo)),S.elev.has(hk)?S.elev.get(hk):null):applyAlt(plan,()=>null,null);
+  S.plan=plan;S.P=P;
+  const w=plan.warns.slice();
+  if(P.terr&&!terrOk)w.unshift(['warn','Seguimento de terreno ligado: toque em “Consultar elevações” (aba Terreno).']);
+  if(P.terr&&terrOk){const lo=Math.min(...plan.parts.flatMap(p=>p.wps.map(x=>x.alt)));if(lo<5)w.push(['bad',`Algum waypoint fica ${lo.toFixed(0)} m em relação à decolagem: o terreno desce muito. Decole de um ponto mais baixo.`])}
+  if(S.calWarn)w.push(['bad','O KMZ de calibração não veio do DJI Fly com o seu drone. Veja a aba Exportar.']);
+  if(!P.enumV)w.push(['warn','Falta o código do drone: calibre com um KMZ do DJI Fly (aba Exportar) antes de baixar.']);
+  if(!w.length)w.push(['ok','Missão pronta para exportar.']);
+  showWarns(w);render(plan,P);renderStats(plan,P);renderParts(plan,P);drawProfile();save();
+}
+function showWarns(w){$('warns').innerHTML=w.map(([k,t])=>`<div class="w ${k}">${esc(t)}</div>`).join('')}
+function render(plan,P){
+  const pr=plan.pr,ll=a=>{const r=pr.i(a[0],a[1]);return[r[0],r[1]]};
+  if(plan.bufE&&P.buffer>0)L.polygon(plan.bufE.map(ll),{color:'#fff',weight:1,dashArray:'4 4',fill:false,interactive:false}).addTo(planL);
+  if(S.type==='orbit'){const c=plan.polyE[0];L.circle(ll(c),{radius:P.orbR,color:'#ff3d9a',weight:1,fill:false,dashArray:'3 5'}).addTo(planL)}
+  plan.parts.forEach((p,pi)=>{const col=COLORS[pi%COLORS.length];
+    const route=[plan.homeLL,...p.wps.map(w=>[w.lat,w.lon]),plan.homeLL];
+    L.polyline(route.slice(0,2),{color:col,weight:1.5,dashArray:'2 6',opacity:.8}).addTo(planL);
+    L.polyline(route.slice(-2),{color:col,weight:1.5,dashArray:'2 6',opacity:.8}).addTo(planL);
+    L.polyline(p.wps.map(w=>[w.lat,w.lon]),{color:col,weight:2.5,opacity:.95}).addTo(planL);
+    const many=p.wps.length>1500;
+    p.wps.forEach((w,i)=>{if(many&&!w.photo&&!w.first&&!w.last)return;L.circleMarker([w.lat,w.lon],{radius:w.photo?3:4,color:col,weight:1,fillColor:w.photo?'#fff':col,fillOpacity:1}).bindTooltip(`Parte ${pi+1} · WP ${i}<br>${w.alt} m rel. · gimbal ${w.g}°${w.ground!=null?'<br>terreno '+w.ground.toFixed(0)+' m':''}`).addTo(planL)});
+    if(plan.parts.length<=8)L.marker([p.wps[0].lat,p.wps[0].lon],{icon:L.divIcon({className:'',html:''}),interactive:false}).bindTooltip(`P${pi+1} início`,{permanent:true,direction:'top',className:'lbl'}).addTo(planL);
+  });
+  // footprints (sample)
+  const all=plan.parts.flatMap(p=>p.wps.filter(w=>w.photo));const step=Math.max(1,Math.ceil(all.length/400));
+  all.forEach((w,i)=>{if(i%step)return;const c=camera(P,w.agl),hh=w.head*D2R,ox=c.W/2,oy=c.H/2;
+    const pts=[[-ox,-oy],[ox,-oy],[ox,oy],[-ox,oy]].map(([a,b])=>{const x=w.x+a*Math.cos(hh)+b*Math.sin(hh),y=w.y-a*Math.sin(hh)+b*Math.cos(hh);return ll([x,y])});
+    L.polygon(pts,{color:'#ffd23f',weight:.6,fillOpacity:.04,interactive:false}).addTo(showFp)});
+}
+const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}h${String(m).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
+const fmtD=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
+function renderStats(plan,P){
+  const c=plan.cam,T=plan.tot,o=S.type==='orbit';
+  const lines=plan.lines.length;
+  const items=[
+    [o?(Math.PI*P.orbR*2).toFixed(0)+' m':(plan.areaM2/1e4).toFixed(2)+' ha',o?'perímetro da órbita':'área',1],
+    [o?'—':c.gsd.toFixed(2)+' cm/px','GSD',1],
+    [T.photos,'fotos',1],[plan.parts.length,plan.parts.length>1?'baterias / partes':'bateria',1],
+    [fmtT(T.t),'tempo total estimado'],[fmtD(T.d),'distância'],[T.wps,'waypoints'],[lines,o?'anéis':'linhas'],
+    [o?'—':c.lineSp.toFixed(1)+' m','entre linhas'],[o?'—':c.photoSp.toFixed(1)+' m','entre fotos'],
+    [o?'—':`${c.W.toFixed(0)}×${c.H.toFixed(0)} m`,'pegada da foto'],[(T.photos*P.mb/1024).toFixed(1)+' GB','armazenamento']];
+  $('stats').innerHTML=items.map(([v,l,h])=>`<div class="st${h?' hi':''}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+}
+function fileName(i,P){const c=S.cal[i];return c&&c.guid?c.guid+'.kmz':(S.plan.parts.length>1?`${P.name}_parte${i+1}.kmz`:`${P.name}.kmz`)}
+function renderParts(plan,P){
+  if(!plan){$('parts').innerHTML='<p class="note">Desenhe uma área para gerar.</p>';return}
+  $('parts').innerHTML=plan.parts.map((p,i)=>`<div class="part"><i style="background:${COLORS[i%COLORS.length]}"></i><div><b>Parte ${i+1}</b> · ${p.wps.length} WP · ${p.photos||'—'} fotos · ${fmtT(p.t)}<small>${esc(fileName(i,P))}${S.cal.length&&!S.cal[i]?' · crie mais uma rota no DJI Fly para esta parte':''}</small></div><button class="btn sm" data-dl="${i}">Baixar</button></div>`).join('');
+}
+// ---------- export ----------
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function kmzOf(i){const P=S.P,p=S.plan.parts[i],c=S.cal[i]||S.cal[0]||{};
+  const f=wpmlParts(p,P,c.ns||P.ns,P.enumV||'0',P.enumS);
+  const z=new JSZip();z.file('wpmz/template.kml',f.template,{createFolders:false});z.file('wpmz/waylines.wpml',f.waylines,{createFolders:false});
+  return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.google-earth.kmz'})}
+async function guardEnum(){if(S.P.enumV)return true;return ask('Falta o código do drone','Sem o droneEnumValue o DJI Fly pode recusar o arquivo. Baixar assim mesmo?','Baixar')}
+$('parts').addEventListener('click',async e=>{const b=e.target.closest('[data-dl]');if(!b||!S.plan||!(await guardEnum()))return;dl(await kmzOf(+b.dataset.dl),fileName(+b.dataset.dl,S.P))});
+$('dlAll').onclick=async()=>{if(!S.plan||!(await guardEnum()))return;const z=new JSZip();for(let i=0;i<S.plan.parts.length;i++)z.file(fileName(i,S.P),await kmzOf(i));dl(await z.generateAsync({type:'blob'}),S.P.name+'_kmz.zip')};
+$('dlKml').onclick=()=>{if(!S.plan)return;const P=S.P,g=geom();let k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(P.name)}</name>`;
+  if(g.poly)k+=`<Placemark><name>Área</name><Style><LineStyle><color>ffffffff</color></LineStyle><PolyStyle><color>33ffffff</color></PolyStyle></Style><Polygon><outerBoundaryIs><LinearRing><coordinates>${g.poly.concat([g.poly[0]]).map(p=>p[1]+','+p[0]+',0').join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+  S.plan.parts.forEach((p,i)=>{k+=`<Placemark><name>Parte ${i+1}</name><Style><LineStyle><color>ffd6c319</color><width>2</width></LineStyle></Style><LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${p.wps.map(w=>f6(w.lon)+','+f6(w.lat)+','+w.agl).join(' ')}</coordinates></LineString></Placemark>`});
+  k+=`<Placemark><name>Decolagem</name><Point><coordinates>${S.plan.homeLL[1]},${S.plan.homeLL[0]},0</coordinates></Point></Placemark></Document></kml>`;
+  dl(new Blob([k],{type:'application/vnd.google-earth.kml+xml'}),P.name+'.kml')};
+$('dlGeo').onclick=()=>{if(!S.plan)return;const F=[],g=geom();
+  if(g.poly)F.push({type:'Feature',properties:{name:'area'},geometry:{type:'Polygon',coordinates:[g.poly.concat([g.poly[0]]).map(p=>[p[1],p[0]])]}});
+  if(g.line)F.push({type:'Feature',properties:{name:'eixo'},geometry:{type:'LineString',coordinates:g.line.map(p=>[p[1],p[0]])}});
+  S.plan.parts.forEach((p,i)=>{F.push({type:'Feature',properties:{name:'parte '+(i+1)},geometry:{type:'LineString',coordinates:p.wps.map(w=>[+f6(w.lon),+f6(w.lat),w.alt])}});
+    p.wps.forEach((w,j)=>F.push({type:'Feature',properties:{part:i+1,index:j,alt_rel:w.alt,agl:w.agl,heading:Math.round(w.head),gimbal:w.g,photo:w.photo},geometry:{type:'Point',coordinates:[+f6(w.lon),+f6(w.lat)]}}))});
+  dl(new Blob([JSON.stringify({type:'FeatureCollection',features:F})],{type:'application/geo+json'}),S.P.name+'.geojson')};
+$('dlCsv').onclick=()=>{if(!S.plan)return;let c='parte,indice,latitude,longitude,alt_rel_decolagem_m,agl_m,rumo_graus,gimbal_graus,foto\n';
+  S.plan.parts.forEach((p,i)=>p.wps.forEach((w,j)=>{c+=`${i+1},${j},${f6(w.lat)},${f6(w.lon)},${w.alt},${w.agl},${Math.round(w.head)},${w.g},${w.photo?1:0}\n`}));
+  dl(new Blob([c],{type:'text/csv'}),S.P.name+'.csv')};
+// ---------- summary ----------
+const FIN={goHome:'Volta para casa (RTH) e pousa',noAction:'Fica pairando no último ponto',autoLand:'Pousa no último ponto',gotoFirstWaypoint:'Volta ao 1º waypoint e paira'};
+const RCL={goBack:'Volta para casa (RTH)',hover:'Fica pairando',landing:'Pousa no local',continue:'Continua a missão'};
+const PM={stop:'Para em cada ponto e fotografa',pass:'Fotografa sem parar',dist:'Disparo por distância (experimental)'};
+const TYP={grid:'Grade (ortofoto)',double:'Grade dupla (3D)',oblique:'Oblíqua 5 direções (3D)',corridor:'Corredor',orbit:'Órbita (3D de objeto)'};
+function routeSvg(p,col){const W=300,H=200,pad=12,xs=p.wps.map(w=>w.x),ys=p.wps.map(w=>w.y),hx=S.plan.home[0],hy=S.plan.home[1];
+  const x0=Math.min(...xs,hx),x1=Math.max(...xs,hx),y0=Math.min(...ys,hy),y1=Math.max(...ys,hy),k=Math.min((W-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1));
+  const X=x=>pad+(x-x0)*k+((W-2*pad)-(x1-x0)*k)/2,Y=y=>H-pad-(y-y0)*k-((H-2*pad)-(y1-y0)*k)/2;
+  const pts=p.wps.map(w=>X(w.x).toFixed(1)+','+Y(w.y).toFixed(1)).join(' '),f=p.wps[0],l=p.wps[p.wps.length-1];
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajeto"><polyline points="${X(hx)},${Y(hy)} ${X(f.x)},${Y(f.y)}" fill="none" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.2"/><polyline points="${X(l.x)},${Y(l.y)} ${X(hx)},${Y(hy)}" fill="none" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.2"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${X(f.x)}" cy="${Y(f.y)}" r="4.5" fill="#3ddc97"/><circle cx="${X(l.x)}" cy="${Y(l.y)}" r="4.5" fill="#ff5a5f"/><circle cx="${X(hx)}" cy="${Y(hy)}" r="7" fill="#19c3d6" stroke="#fff" stroke-width="1.5"/><text x="${X(hx)}" y="${Y(hy)+3.5}" font-size="9" font-weight="700" text-anchor="middle" fill="#04191c">H</text></svg>`}
+function openSummary(){
+  if(!S.plan){showWarns([['warn','Desenhe uma área primeiro.']]);return}
+  const P=S.P,pl=S.plan,c=pl.cam,T=pl.tot,o=S.type==='orbit',all=pl.parts.flatMap(p=>p.wps);
+  const alts=all.map(w=>w.alt),agl=all.map(w=>w.agl),gs=[...new Set(all.map(w=>w.g))];
+  const he=S.elev.get(ekey(pl.homeLL[0],pl.homeLL[1]));
+  const kp=[[T.photos,'fotos'],[fmtT(T.t),'tempo total estimado'],[pl.parts.length,pl.parts.length>1?'baterias (missões)':'bateria'],[fmtD(T.d),'distância total'],
+    [o?'—':c.gsd.toFixed(2)+' cm/px','resolução (GSD)'],[o?(2*Math.PI*P.orbR).toFixed(0)+' m':(pl.areaM2/1e4).toFixed(2)+' ha',o?'perímetro':'área'],[T.wps,'waypoints'],[(T.photos*P.mb/1024).toFixed(1)+' GB','armazenamento']];
+  const warns=[...$('warns').querySelectorAll('.w')].map(e=>e.textContent).filter(t=>!/pronta/.test(t));
+  $('sumBox').innerHTML=`<div class="top"><div><h2 class="t" id="sumT">${esc(P.name)}</h2><p class="sub">${esc(TYP[S.type])} · ${new Date().toLocaleString('pt-BR')}</p></div>
+  <div class="row noprint"><button class="btn" id="sumPrint" type="button">Imprimir / PDF</button><button class="btn" id="sumClose" type="button">Fechar</button></div></div>
+  <div id="sumMap" role="img" aria-label="Mapa do trajeto"></div>
+  <div class="kpis">${kp.map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div>
+  <div class="sgrid"><div><h4>Voo</h4><dl class="dl">
+   <dt>Altura sobre o solo</dt><dd>${o?P.orbAlts.join(', ')+' m (anéis)':P.alt+' m'+(P.terr&&he!=null?' · seguindo o terreno':'')}</dd>
+   <dt>Altura no app (rel. decolagem)</dt><dd>${Math.min(...alts).toFixed(1)} a ${Math.max(...alts).toFixed(1)} m</dd>
+   <dt>Velocidade</dt><dd>${P.speed} m/s nas linhas · ${P.tspeed} m/s em deslocamento</dd>
+   <dt>Disparo</dt><dd>${PM[P.pmode]}${P.pmode==='stop'&&P.hover?' · paira '+P.hover+' s':''}</dd>
+   <dt>Gimbal</dt><dd>${gs.map(g=>g+'°').join(', ')}</dd>
+   <dt>Decolagem</dt><dd>${S.home?f6(pl.homeLL[0])+', '+f6(pl.homeLL[1]):'no 1º waypoint de cada parte'}${he!=null?' · '+he.toFixed(0)+' m (nível do mar)':''}</dd></dl></div>
+  <div><h4>Segurança e câmera</h4><dl class="dl">
+   <dt>Ao terminar</dt><dd>${FIN[P.finish]}</dd>
+   <dt>Se perder o sinal</dt><dd>${RCL[P.rcl]}</dd>
+   ${o?'':`<dt>Sobreposição</dt><dd>${P.front}% frontal · ${P.side}% lateral</dd><dt>Entre linhas / fotos</dt><dd>${c.lineSp.toFixed(1)} m / ${c.photoSp.toFixed(1)} m</dd><dt>Pegada de cada foto</dt><dd>${c.W.toFixed(0)} × ${c.H.toFixed(0)} m</dd>`}
+   <dt>Câmera</dt><dd>${esc($('preset').selectedOptions[0].text)} · ${P.iw}×${P.ih} px</dd>
+   <dt>Drone (WPML)</dt><dd>${esc(P.enumV||'?')}/${esc(P.enumS)}</dd></dl></div></div>
+  ${warns.length?`<h4>Atenção</h4>${warns.map(t=>`<div class="w">${esc(t)}</div>`).join('')}`:''}
+  <h4>Missões (uma por bateria)</h4>
+  ${pl.parts.map((p,i)=>{const a=p.wps.map(w=>w.alt);return `<div class="pc">${routeSvg(p,COLORS[i%COLORS.length])}<div><h3>Parte ${i+1} de ${pl.parts.length}</h3><dl class="dl">
+   <dt>Fotos</dt><dd>${p.photos||'—'}</dd><dt>Tempo estimado</dt><dd>${fmtT(p.t)} (bateria: ${P.batt} min úteis)</dd><dt>Distância</dt><dd>${fmtD(p.d)}</dd>
+   <dt>Waypoints</dt><dd>${p.wps.length}</dd><dt>Altura no app</dt><dd>${Math.min(...a).toFixed(1)}–${Math.max(...a).toFixed(1)} m</dd>
+   <dt>Arquivo</dt><dd><code>${esc(fileName(i,P))}</code></dd></dl></div></div>`}).join('')}
+  <h4>Antes de decolar</h4><ol class="chk2">
+   <li>Decolar do ponto H${S.home?' marcado':' (1º waypoint)'}: as alturas são relativas a ele.</li>
+   <li>Conferir no DJI Fly: ${T.wps} pontos no total, altura e ação ao terminar.</li>
+   <li>Câmera: modo foto, ${P.iw>6000?'48':'12'} MP, obturador 1/${P.shut} ou mais rápido, foco travado no infinito.</li>
+   <li>Espaço livre no drone: pelo menos ${(T.photos*P.mb/1024*1.2).toFixed(1)} GB · ${pl.parts.length} bateria(s) carregada(s).</li>
+   <li>Área livre de obstáculos acima de ${Math.min(...agl)} m · vento fraco · drone à vista.</li>
+   <li>Autorização no SARPAS quando exigida.</li></ol>
+  <p class="foot">Gerado pelo OrtoPlan ${VERSION}. Tempos estimados com paradas para foto, subida, descida e deslocamento.</p>`;
+  $('sum').classList.add('on');$('sum').scrollTop=0;$('sumClose').onclick=closeSummary;$('sumPrint').onclick=()=>window.print();$('sumClose').focus();
+  buildSumMap();
+}
+let sumMap=null;
+function buildSumMap(){
+  if(sumMap){sumMap.remove();sumMap=null}
+  sumMap=L.map('sumMap',{preferCanvas:true,scrollWheelZoom:false});
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagens © Esri'}).addTo(sumMap);
+  L.control.scale({imperial:false}).addTo(sumMap);
+  const g=geom(),fg=L.featureGroup().addTo(sumMap);
+  if(g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.1}).addTo(fg);
+  if(g.line)L.polyline(g.line,{color:'#fff',weight:2,dashArray:'5 5'}).addTo(fg);
+  if(S.type==='orbit'&&S.plan.polyE)L.circle(S.plan.pr.i(...S.plan.polyE[0]),{radius:S.P.orbR,color:'#ff3d9a',weight:1,fill:false,dashArray:'3 5'}).addTo(fg);
+  S.plan.parts.forEach((p,i)=>{const col=COLORS[i%COLORS.length],ll=p.wps.map(w=>[w.lat,w.lon]);
+    L.polyline([S.plan.homeLL,ll[0]],{color:col,weight:1.5,dashArray:'2 6'}).addTo(fg);L.polyline([ll[ll.length-1],S.plan.homeLL],{color:col,weight:1.5,dashArray:'2 6'}).addTo(fg);
+    L.polyline(ll,{color:col,weight:3}).addTo(fg);
+    const st=Math.max(1,Math.ceil(p.wps.length/400));p.wps.forEach((w,k)=>{if(w.photo&&k%st===0)L.circleMarker([w.lat,w.lon],{radius:2.5,color:col,weight:1,fillColor:'#fff',fillOpacity:1}).addTo(fg)});
+    L.marker(ll[0],{icon:L.divIcon({className:'',html:''}),interactive:false}).bindTooltip(`P${i+1}`,{permanent:true,direction:'top',className:'lbl'}).addTo(fg)});
+  L.marker(S.plan.homeLL,{icon:icon('hm','H'),interactive:false}).addTo(fg);
+  requestAnimationFrame(()=>{sumMap.invalidateSize();sumMap.fitBounds(fg.getBounds(),{padding:[28,28],maxZoom:20})});
+}
+function closeSummary(){$('sum').classList.remove('on');if(sumMap){sumMap.remove();sumMap=null}}
+$('sumBtn').onclick=openSummary;$('sumBtn2').onclick=openSummary;
+$('sum').addEventListener('click',e=>{if(e.target.id==='sum')closeSummary()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('ask').classList.contains('on'))$('askNo').click();else closeSummary()}});
+// ---------- new project ----------
+$('newProj').onclick=async()=>{
+  if(!await ask('Começar um novo projeto?','A área, a decolagem, a calibração, as elevações e o nome do projeto atual serão apagados. As configurações de câmera, drone e voo continuam. Se quiser guardar o atual, use antes Exportar → Salvar projeto.','Novo projeto'))return;
+  closeSummary();drawn.clearLayers();S.home=null;S.center=null;S.cal=[];S.calWarn='';S.elev.clear();S.pick=null;hint('');
+  $('terr').checked=false;$('mname').value='missao';$('bearing').value=0;$('buffer').value=10;$('terrMsg').textContent='Elevações apagadas. Consulte de novo depois de desenhar a área.';
+  placeHome();placeCenter();showCal();setType('grid');showTab('area');regen();
+};
+// ---------- calibration ----------
+$('calIn').onchange=async e=>{const files=[...e.target.files];e.target.value='';
+  for(const f of files){try{const z=await JSZip.loadAsync(f);const name=Object.keys(z.files).find(n=>/waylines\.wpml$/i.test(n))||Object.keys(z.files).find(n=>/template\.kml$/i.test(n));
+    if(!name)throw 0;const x=await z.file(name).async('string');
+    const ev=(x.match(/<wpml:droneEnumValue>\s*(\d+)/)||[])[1],sv=(x.match(/<wpml:droneSubEnumValue>\s*(\d+)/)||[])[1]||'0',ns=(x.match(/xmlns:wpml="([^"]+)"/)||[])[1];
+    if(!ev)throw 0;
+    const tk=Object.keys(z.files).find(n=>/template\.kml$/i.test(n)),tx=tk?await z.file(tk).async('string'):'';
+    const author=(tx.match(/<wpml:author>([^<]*)/)||[])[1]||'',ct=+((tx.match(/<wpml:createTime>(\d+)/)||[])[1]||0);
+    const guid=f.name.replace(/\.kmz$/i,''),isGuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(guid);
+    const prob=[];if(!isGuid)prob.push('o nome não é o código (GUID) que o DJI Fly dá às rotas');if(author&&author.toLowerCase()!=='fly')prob.push(`foi criado por “${author}”, não pelo DJI Fly`);
+    if(ct&&ct<Date.UTC(2026,0,1))prob.push(`a data interna é ${new Date(ct).toLocaleDateString('pt-BR')}, anterior ao lançamento do Lito X1 (deve ser um modelo copiado de outro drone)`);
+    if(prob.length){S.calWarn=`“${f.name}” não parece uma rota criada pelo DJI Fly com o seu drone: ${prob.join('; ')}. O código ${ev}/${sv} pode ser de outro modelo.`}else S.calWarn='';
+    S.cal.push({guid:isGuid?guid:null,ev,sv,ns,ok:!prob.length});$('enumV').value=ev;$('enumS').value=sv;if(ns)$('ns').value=ns;
+  }catch(_){$('calOut').textContent=`Não consegui ler “${f.name}”: não parece um KMZ de waypoints do DJI Fly.`;}}
+  showCal();regen()};
+$('calClr').onclick=()=>{S.cal=[];S.calWarn='';showCal();regen()};
+function showCal(){$('calOut').innerHTML=(S.calWarn?`<span class="w bad" style="display:block">${esc(S.calWarn)}</span>`:'')+(S.cal.length?`${S.cal.length} rota(s) de referência. Drone: <code>${esc(S.cal[0].ev)}/${esc(S.cal[0].sv)}</code>, WPML <code>${esc((S.cal[0].ns||'').split('/').pop())}</code>.`:'Nenhum KMZ de referência importado.')}
+// ---------- area import ----------
+$('impArea').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{let txt;if(/\.kmz$/i.test(f.name)){const z=await JSZip.loadAsync(f);const n=Object.keys(z.files).find(n=>/\.(kml|wpml)$/i.test(n));txt=await z.file(n).async('string')}else txt=await f.text();
+    let poly=null,line=null;
+    if(/^\s*[{[]/.test(txt)){const j=JSON.parse(txt);const fs=j.type==='FeatureCollection'?j.features:[j.type==='Feature'?j:{geometry:j}];
+      for(const ft of fs){const g=ft.geometry;if(!g)continue;
+        if(!poly&&g.type==='Polygon')poly=g.coordinates[0].map(c=>[c[1],c[0]]);
+        if(!poly&&g.type==='MultiPolygon')poly=g.coordinates[0][0].map(c=>[c[1],c[0]]);
+        if(!line&&g.type==='LineString')line=g.coordinates.map(c=>[c[1],c[0]])}}
+    else{const d=new DOMParser().parseFromString(txt,'text/xml');const pc=d.querySelector('Polygon coordinates'),lc=d.querySelector('LineString coordinates');
+      const parse=s=>s.trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])).map(a=>[a[1],a[0]]);
+      if(pc)poly=parse(pc.textContent);else if(lc)line=parse(lc.textContent);
+      else{const pts=[...d.querySelectorAll('Point coordinates')].map(n=>parse(n.textContent)[0]).filter(Boolean);if(pts.length>=3)poly=pts}}
+    drawn.clearLayers();
+    if(poly){const l=L.polygon(poly,{color:'#fff',weight:2,fillOpacity:.08});drawn.addLayer(l);if(S.type==='corridor'||S.type==='orbit')setType('grid');map.fitBounds(l.getBounds(),{padding:[30,30]})}
+    else if(line){const l=L.polyline(line,{color:'#fff',weight:3});drawn.addLayer(l);setType('corridor');map.fitBounds(l.getBounds(),{padding:[30,30]})}
+    else throw 0;regen();
+  }catch(_){showWarns([['bad','Não encontrei polígono nem linha nesse arquivo.']])}};
+$('clearArea').onclick=()=>{drawn.clearLayers();regen()};
+// ---------- angle ----------
+$('autoAng').onclick=()=>{const g=geom();if(!g.poly)return;const pr=proj(g.poly[0][0],g.poly[0][1]);$('bearing').value=bestBearing(g.poly.map(p=>pr.f(p[0],p[1])));regen()};
+$('rot90').onclick=()=>{$('bearing').value=((num('bearing')||0)+90)%360;regen()};
+// ---------- search ----------
+$('search').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(m){map.setView([+m[1],+m[2]],17);$('sres').innerHTML='';return}
+  $('sres').innerHTML='<p class="note">Buscando…</p>';
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR&q='+encodeURIComponent(q));const j=await r.json();
+    $('sres').innerHTML=j.length?j.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">Nada encontrado.</p>';
+    $('sres').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const x=j[+b.dataset.i];const bb=x.boundingbox.map(Number);map.fitBounds([[bb[0],bb[2]],[bb[1],bb[3]]]);$('sres').innerHTML=''};
+  }catch(_){$('sres').innerHTML='<p class="note">Busca indisponível (sem internet?). Digite coordenadas: -12.52, -41.38</p>'}};
+$('gps').onclick=()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{map.setView([p.coords.latitude,p.coords.longitude],17);if(!S.home){S.home=[p.coords.latitude,p.coords.longitude];placeHome();regen()}},()=>showWarns([['warn','Não foi possível obter a localização.']]),{enableHighAccuracy:true})};
+// ---------- terrain ----------
+$('getTerr').onclick=async()=>{if(!S.plan)return;$('terr').checked=true;
+  const pts=[S.plan.homeLL,...S.plan.parts.flatMap(p=>p.wps.map(w=>[w.lat,w.lon]))];
+  const need=[...new Map(pts.map(p=>[ekey(p[0],p[1]),p])).entries()].filter(([k])=>!S.elev.has(k));
+  let done=0;$('terrMsg').textContent=`Consultando ${need.length} pontos…`;
+  try{for(let i=0;i<need.length;i+=100){const ch=need.slice(i,i+100);
+      const r=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${ch.map(c=>c[1][0].toFixed(5)).join(',')}&longitude=${ch.map(c=>c[1][1].toFixed(5)).join(',')}`);
+      if(!r.ok)throw new Error(r.status);const j=await r.json();j.elevation.forEach((v,k)=>S.elev.set(ch[k][0],v));done+=ch.length;
+      $('terrMsg').textContent=`Elevações: ${done}/${need.length}`;}
+    const he=S.elev.get(ekey(S.plan.homeLL[0],S.plan.homeLL[1]));
+    $('terrMsg').textContent=`Pronto. Decolagem a ${he!=null?he.toFixed(0):'?'} m do nível do mar (modelo GLO-90). Se mudar a área ou a decolagem, consulte de novo.`;
+    regen();
+  }catch(err){$('terrMsg').textContent='Falha ao consultar elevações ('+err.message+'). Tente de novo mais tarde; a missão sem terreno continua válida.'}};
+function drawProfile(){const cv=$('prof');if(!cv.offsetWidth)return;const W=cv.width=cv.offsetWidth*devicePixelRatio,H=cv.height=150*devicePixelRatio,x=cv.getContext('2d');x.clearRect(0,0,W,H);
+  if(!S.plan)return;const w=S.plan.parts.flatMap(p=>p.wps);if(w.length<2)return;
+  const gs=w.map(p=>p.ground??0),as=w.map(p=>p.alt),lo=Math.min(0,...gs),hi=Math.max(...as,1),pad=8*devicePixelRatio;
+  const X=i=>pad+i*(W-2*pad)/(w.length-1),Y=v=>H-pad-(v-lo)*(H-2*pad)/(hi-lo||1);
+  x.fillStyle='#55606d';x.beginPath();x.moveTo(X(0),H);gs.forEach((g,i)=>x.lineTo(X(i),Y(g)));x.lineTo(X(w.length-1),H);x.fill();
+  x.strokeStyle='#19c3d6';x.lineWidth=2*devicePixelRatio;x.beginPath();as.forEach((a,i)=>i?x.lineTo(X(i),Y(a)):x.moveTo(X(i),Y(a)));x.stroke();
+  x.fillStyle='#97a3b1';x.font=`${11*devicePixelRatio}px IBM Plex Sans`;x.fillText(`${hi.toFixed(0)} m`,pad,pad+10*devicePixelRatio);x.fillText(`${lo.toFixed(0)} m`,pad,H-pad);}
+// ---------- EXIF ----------
+$('exifIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const b=new DataView(await f.slice(0,262144).arrayBuffer());let o=2,res=null;
+    while(o<b.byteLength-4){const mk=b.getUint16(o),ln=b.getUint16(o+2);if(mk===0xFFE1&&b.getUint32(o+4)===0x45786966){res=readExif(b,o+10);break}o+=2+ln}
+    if(!res)throw 0;
+    $('exifOut').textContent=`EXIF: ${res.model||'?'} · focal ${res.fl??'?'} mm (equiv. ${res.f35??'?'} mm) · ${res.w??'?'}×${res.h??'?'} px.`;
+    if(res.fl){$('foc').value=res.fl;$('preset').value='custom'}if(res.w&&res.h){$('iw').value=Math.max(res.w,res.h);$('ih').value=Math.min(res.w,res.h)}
+    if(res.fl&&res.f35){const d=43.27*res.fl/res.f35,r=4/3,sw=d*r/Math.hypot(r,1);$('sw').value=sw.toFixed(2);$('sh').value=(sw/r).toFixed(2)}
+    syncGsd();regen();
+  }catch(_){$('exifOut').textContent='Não achei dados EXIF nessa imagem.'}};
+function readExif(b,t){const le=b.getUint16(t)===0x4949,u16=o=>b.getUint16(t+o,le),u32=o=>b.getUint32(t+o,le),out={};
+  const ifd=(o,cb)=>{const n=u16(o);for(let i=0;i<n;i++){const e=o+2+i*12;cb(u16(e),u16(e+2),e+8,u32(e+4))}};
+  const str=(o,n)=>{let s='';for(let i=0;i<n-1;i++)s+=String.fromCharCode(b.getUint8(t+o+i));return s};
+  let exifPtr=0;ifd(u32(4),(tag,ty,vo,cnt)=>{if(tag===0x8769)exifPtr=u32(vo-0);if(tag===0x0110)out.model=str(cnt>4?u32(vo):vo,cnt)});
+  if(exifPtr)ifd(exifPtr,(tag,ty,vo)=>{if(tag===0x920A){const p=u32(vo);out.fl=Math.round(u32(p)/u32(p+4)*100)/100}if(tag===0xA405)out.f35=u16(vo);if(tag===0xA002)out.w=ty===3?u16(vo):u32(vo);if(tag===0xA003)out.h=ty===3?u16(vo):u32(vo)});
+  return out}
+// ---------- persistence ----------
+const FIELDS=['buffer','corrW','orbR','orbAlts','orbN','orbT','preset','sw','sh','foc','iw','ih','mb','minInt','shut','alt','front','side','bearing','gNadir','gObl','pmode','hover','speed','batt','maxWp','tspeed','secH','finish','rcl','enumV','enumS','ns','tpl','tStep','mname'];
+function snapshot(){const g=geom();return{v:1,type:S.type,home:S.home,center:S.center,poly:g.poly||null,line:g.line||null,cal:S.cal,terr:$('terr').checked,f:Object.fromEntries(FIELDS.map(k=>[k,$(k).value])),view:[map.getCenter().lat,map.getCenter().lng,map.getZoom()]}}
+function restore(s){if(!s||s.v!==1)return;FIELDS.forEach(k=>{if(s.f&&s.f[k]!=null)$(k).value=s.f[k]});if(/dji\.com\/wpmz\/1\.0\.6/.test($('ns').value)&&!(s.cal||[]).length)$('ns').value='http://www.uav.com/wpmz/1.0.2';$('terr').checked=!!s.terr;S.cal=s.cal||[];S.home=s.home;S.center=s.center;setType(s.type||'grid');
+  drawn.clearLayers();if(s.poly)drawn.addLayer(L.polygon(s.poly,{color:'#fff',weight:2,fillOpacity:.08}));if(s.line)drawn.addLayer(L.polyline(s.line,{color:'#fff',weight:3}));
+  if(s.view)map.setView([s.view[0],s.view[1]],s.view[2]);placeHome();placeCenter();showCal();syncGsd()}
+let svT=null;function save(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem('ortoplan.v1',JSON.stringify(snapshot()))}catch(_){}},400)}
+map.on('moveend',save);
+$('saveProj').onclick=()=>dl(new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'}),(readP().name)+'.ortoplan.json');
+$('loadProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{restore(JSON.parse(await f.text()));const b=drawn.getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]});regen()}catch(_){showWarns([['bad','Arquivo de projeto inválido.']])}};
+try{restore(JSON.parse(localStorage.getItem('ortoplan.v1')))}catch(_){}
+syncGsd();regen();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
