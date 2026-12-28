@@ -79,6 +79,7 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 section.tab>h2:first-child{margin-top:4px}
 label.f{display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;gap:10px;margin:8px 0}
 label.f>span{font-size:14.5px}
+label.f.wide{grid-template-columns:1fr;gap:6px}
 label.f span small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
 input[type=number],input[type=text],input[type=search],select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;min-height:42px;transition:border-color .15s}
 input:hover,select:hover{border-color:#3a5247}
@@ -253,7 +254,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 
 <section class="tab" id="t-cam">
 <h2>Câmera</h2>
-<label class="f"><span>Perfil</span><select id="preset"></select></label>
+<label class="f wide"><span>Drone e modo de foto</span><select id="preset"></select></label>
 <label class="f"><span>Sensor largura (mm)</span><input type="number" id="sw" value="9.6" step="0.01"></label>
 <label class="f"><span>Sensor altura (mm)</span><input type="number" id="sh" value="7.2" step="0.01"></label>
 <label class="f"><span>Distância focal real (mm)</span><input type="number" id="foc" value="6.72" step="0.01"></label>
@@ -262,7 +263,8 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 <label class="f"><span>Tamanho médio da foto (MB)</span><input type="number" id="mb" value="6" step="0.5"></label>
 <label class="f"><span>Intervalo mínimo entre fotos (s)<small>Limita a velocidade no modo sem parada</small></span><input type="number" id="minInt" value="2" step="0.5"></label>
 <label class="f"><span>Obturador 1/x<small>Para checar borrão de movimento</small></span><input type="number" id="shut" value="1000" step="50"></label>
-<p class="note">Perfil do Lito X1: sensor 1/1.3″ 48 MP, FOV 82,1°, 24 mm equivalente (mesma óptica do Mini 4 Pro). Os valores em mm são estimados a partir dessas especificações. Para máxima precisão, confira o EXIF de uma foto sua (FocalLength e dimensões) e ajuste.</p>
+<p class="note" id="presetNote"></p>
+<p class="note">As medidas em mm são estimadas pelas especificações da DJI (campo de visão e tamanho da imagem); o resultado de GSD e sobreposição é o mesmo da câmera real. Para máxima precisão, leia o EXIF de uma foto do seu drone.</p>
 <div class="row"><label class="btn sm" for="exifIn">Ler EXIF de uma foto</label><input type="file" id="exifIn" accept="image/jpeg" hidden></div>
 <p class="note" id="exifOut"></p>
 </section>
@@ -410,6 +412,7 @@ ul.plain{padding-left:18px;margin:6px 0}ul.plain li{margin:4px 0;font-size:14.5p
 
 <h2>Novidades</h2>
 <dl class="kv">
+<dt>1.2.0</dt><dd>Novos perfis de câmera: Mini 5 Pro, Mini 4 Pro 48 MP, Mini 3 Pro, Air 3, Air 3S, Mavic 3, Mavic 4 Pro e, para o DJI Pilot 2 (experimental), Mavic 3E/3M/3T, Matrice 4E/4T e Matrice 30.</dd>
 <dt>1.1.4</dt><dd>Importar KMZ: missões geradas pelo OrtoPlan voltam como projeto completo; rotas do DJI Fly viram área editável com a rota original de referência.</dd>
 <dt>1.1.3</dt><dd>Resumo do voo com imagem de satélite desenhada no próprio site (aparece também no PDF), pontos de foto sobre as linhas, legenda, escala e norte.</dd>
 <dt>1.1.2</dt><dd>Instalação como app no Android e no iPhone (ícones PNG, botão Instalar e instruções).</dd>
@@ -641,7 +644,7 @@ function wpmlParts(part,P,ns,enumV,enumS,meta){
          :`<wpml:executeHeight>${w.alt}</wpml:executeHeight><wpml:waypointSpeed>${sp}</wpml:waypointSpeed>${headP}${turnP}<wpml:useStraightLine>1</wpml:useStraightLine>${groups[i]}${gimP}`)+`</Placemark>`;
   };
   const now=Date.now();
-  const mc=`<wpml:missionConfig><wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode><wpml:finishAction>${P.finish}</wpml:finishAction><wpml:exitOnRCLost>${P.rcl==='continue'?'goContinue':'executeLostAction'}</wpml:exitOnRCLost><wpml:executeRCLostAction>${P.rcl==='continue'?'goBack':P.rcl}</wpml:executeRCLostAction>${P.tpl==='fly'?'':`<wpml:takeOffSecurityHeight>${P.secH}</wpml:takeOffSecurityHeight>`}<wpml:globalTransitionalSpeed>${P.tspeed}</wpml:globalTransitionalSpeed>${P.tpl==='fly'?'':`<wpml:globalRTHHeight>${Math.max(P.secH,Math.ceil(Math.max(...W.map(w=>w.alt))))}</wpml:globalRTHHeight>`}<wpml:droneInfo><wpml:droneEnumValue>${esc(enumV)}</wpml:droneEnumValue><wpml:droneSubEnumValue>${esc(enumS)}</wpml:droneSubEnumValue></wpml:droneInfo></wpml:missionConfig>`;
+  const mc=`<wpml:missionConfig><wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode><wpml:finishAction>${P.finish}</wpml:finishAction><wpml:exitOnRCLost>${P.rcl==='continue'?'goContinue':'executeLostAction'}</wpml:exitOnRCLost><wpml:executeRCLostAction>${P.rcl==='continue'?'goBack':P.rcl}</wpml:executeRCLostAction>${P.tpl==='fly'?'':`<wpml:takeOffSecurityHeight>${P.secH}</wpml:takeOffSecurityHeight>`}<wpml:globalTransitionalSpeed>${P.tspeed}</wpml:globalTransitionalSpeed>${P.tpl==='fly'?'':`<wpml:globalRTHHeight>${Math.max(P.secH,Math.ceil(Math.max(...W.map(w=>w.alt))))}</wpml:globalRTHHeight>`}<wpml:droneInfo><wpml:droneEnumValue>${esc(enumV)}</wpml:droneEnumValue><wpml:droneSubEnumValue>${esc(enumS)}</wpml:droneSubEnumValue></wpml:droneInfo>${P.tpl==='fly'?'':(P.payload||'')}</wpml:missionConfig>`;
   const head=`<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="${esc(ns)}">
 <Document>
@@ -672,16 +675,36 @@ ${mc}
 const $=id=>document.getElementById(id);
 const num=id=>parseFloat($(id).value);
 const COLORS=['#19c3d6','#ff3d9a','#ffd23f','#7cff6b','#b38cff','#ff8a3d','#4da3ff','#ff5a5f'];
+// Câmeras. Medidas do sensor e focal: Lito X1 / Mini 4 Pro pelo EXIF típico; demais calculadas
+// pela FOV diagonal e pelo tamanho de imagem das especificações oficiais da DJI.
+// g: grupo · app: fly | pilot2 · ar: proporção a configurar no drone · en: droneEnumValue confirmado
+const S48={sw:9.6,sh:7.2,f:6.72},S1IN={sw:13.1,sh:9.83,f:9.1},S43={sw:17.3,sh:13,f:12.29},SHALF={sw:6.4,sh:4.8,f:4.44},SM4P={sw:17.3,sh:11.53,f:14.31};
 const PRESETS={
-  litoX1_12:{n:'DJI Lito X1 — 12 MP',sw:9.6,sh:7.2,f:6.72,iw:4032,ih:3024,mb:6,mi:2},
-  litoX1_48:{n:'DJI Lito X1 — 48 MP',sw:9.6,sh:7.2,f:6.72,iw:8064,ih:6048,mb:18,mi:5},
-  mini4:{n:'DJI Mini 4 Pro — 12 MP',sw:9.6,sh:7.2,f:6.72,iw:4032,ih:3024,mb:6,mi:2},
-  m3t:{n:'DJI Mavic 3T — grande-angular (estimado)',sw:6.4,sh:4.8,f:4.4,iw:8000,ih:6000,mb:12,mi:2},
-  custom:{n:'Personalizado'}
+  litoX1_12:{g:'fly',n:'DJI Lito X1 — 12 MP',...S48,iw:4032,ih:3024,mb:6,mi:2,ar:'4:3',app:'fly',en:'68'},
+  litoX1_48:{g:'fly',n:'DJI Lito X1 — 48 MP',...S48,iw:8064,ih:6048,mb:18,mi:5,ar:'4:3',app:'fly',en:'68'},
+  mini5_12:{g:'fly',n:'DJI Mini 5 Pro — 12 MP',...S1IN,iw:4096,ih:3072,mb:7,mi:2,ar:'4:3',app:'fly'},
+  mini5_50:{g:'fly',n:'DJI Mini 5 Pro — 50 MP',...S1IN,iw:8192,ih:6144,mb:22,mi:5,ar:'4:3',app:'fly'},
+  mini4:{g:'fly',n:'DJI Mini 4 Pro — 12 MP',...S48,iw:4032,ih:3024,mb:6,mi:2,ar:'4:3',app:'fly'},
+  mini4_48:{g:'fly',n:'DJI Mini 4 Pro — 48 MP',...S48,iw:8064,ih:6048,mb:18,mi:5,ar:'4:3',app:'fly'},
+  mini3p_12:{g:'fly',n:'DJI Mini 3 Pro — 12 MP',...S48,iw:4032,ih:3024,mb:6,mi:2,ar:'4:3',app:'fly'},
+  air3s_12:{g:'fly',n:'DJI Air 3S — grande-angular 12 MP',...S1IN,iw:4096,ih:3072,mb:7,mi:2,ar:'4:3',app:'fly'},
+  air3s_50:{g:'fly',n:'DJI Air 3S — grande-angular 50 MP',...S1IN,iw:8192,ih:6144,mb:22,mi:5,ar:'4:3',app:'fly'},
+  air3_12:{g:'fly',n:'DJI Air 3 — grande-angular 12 MP',...S48,iw:4032,ih:3024,mb:6,mi:2,ar:'4:3',app:'fly'},
+  air3_48:{g:'fly',n:'DJI Air 3 — grande-angular 48 MP',...S48,iw:8064,ih:6048,mb:18,mi:5,ar:'4:3',app:'fly'},
+  mavic3:{g:'fly',n:'DJI Mavic 3 / 3 Classic / 3 Pro — Hasselblad 20 MP',...S43,iw:5280,ih:3956,mb:12,mi:2,ar:'4:3',app:'fly'},
+  mavic4_25:{g:'fly',n:'DJI Mavic 4 Pro — Hasselblad 25 MP',...SM4P,iw:6144,ih:4096,mb:14,mi:2,ar:'3:2',app:'fly'},
+  mavic4_100:{g:'fly',n:'DJI Mavic 4 Pro — Hasselblad 100 MP',...SM4P,iw:12288,ih:8192,mb:50,mi:10,ar:'3:2',app:'fly'},
+  m3e:{g:'p2',n:'DJI Mavic 3E / 3M (RGB) — 20 MP',...S43,iw:5280,ih:3956,mb:12,mi:1,ar:'4:3',app:'pilot2'},
+  m3t:{g:'p2',n:'DJI Mavic 3T — grande-angular 48 MP',...SHALF,iw:8000,ih:6000,mb:12,mi:2,ar:'4:3',app:'pilot2'},
+  m3t_12:{g:'p2',n:'DJI Mavic 3T — grande-angular 12 MP',...SHALF,iw:4000,ih:3000,mb:5,mi:1,ar:'4:3',app:'pilot2'},
+  m4e:{g:'p2',n:'DJI Matrice 4E — grande-angular 20 MP',...S43,iw:5280,ih:3956,mb:12,mi:1,ar:'4:3',app:'pilot2'},
+  m4t:{g:'p2',n:'DJI Matrice 4T — grande-angular 48 MP',...S48,iw:8064,ih:6048,mb:18,mi:2,ar:'4:3',app:'pilot2'},
+  m30:{g:'p2',n:'DJI Matrice 30 / 30T — grande-angular 12 MP',...SHALF,iw:4000,ih:3000,mb:5,mi:1,ar:'4:3',app:'pilot2'},
+  custom:{g:'x',n:'Personalizado'}
 };
 const S={type:'grid',center:null,home:null,cal:[],elev:new Map(),plan:null,pick:null};
 // ---------- tabs ----------
-const VERSION='1.1.4';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
+const VERSION='1.2.0';$('ver').textContent='v'+VERSION;$('ver2').textContent=VERSION+' · dezembro de 2026';
 const mobile=()=>matchMedia('(max-width:860px)').matches;
 function showTab(t){
   document.querySelectorAll('#nav button').forEach(x=>{const on=x.dataset.t===t;x.setAttribute('aria-selected',on);if(on)x.scrollIntoView({block:'nearest',inline:'nearest'})});
@@ -745,8 +768,20 @@ $('types').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.dataset.v==='double'&&num('front')<80){$('front').value=80;$('side').value=70}
   regen()});
 // ---------- presets ----------
-$('preset').innerHTML=Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
-$('preset').onchange=()=>{const p=PRESETS[$('preset').value];if(p.sw){$('sw').value=p.sw;$('sh').value=p.sh;$('foc').value=p.f;$('iw').value=p.iw;$('ih').value=p.ih;$('mb').value=p.mb;$('minInt').value=p.mi}syncGsd();regen()};
+{const G={fly:'DJI Fly (RC 2, RC-N)',p2:'DJI Pilot 2 (enterprise · experimental)',x:'Outro'};
+ $('preset').innerHTML=Object.entries(G).map(([g,l])=>`<optgroup label="${l}">${Object.entries(PRESETS).filter(([,v])=>v.g===g).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</optgroup>`).join('')}
+function presetNote(){const p=PRESETS[$('preset').value]||{};let t='';
+  if(p.sw){const mp=(p.n.match(/(\d+) MP/)||[])[1]||Math.round(p.iw*p.ih/1e6);t=`Configure no drone: foto única, <b>${mp} MP</b>, proporção <b>${p.ar}</b>, JPEG.`;
+    t+=p.app==='pilot2'?' Missão para o <b>DJI Pilot 2</b>: calibre importando, em Exportar, um KMZ criado no próprio Pilot 2 (formato experimental).':p.en?` Código do drone já conhecido (${p.en}).`:' Calibre uma vez com uma rota do DJI Fly (aba Exportar) para obter o código deste drone.'}
+  else t='Valores digitados por você. O botão abaixo lê a focal e o tamanho real de uma foto.';
+  $('presetNote').innerHTML=t}
+$('preset').onchange=()=>{const p=PRESETS[$('preset').value];
+  if(p.sw){$('sw').value=p.sw;$('sh').value=p.sh;$('foc').value=p.f;$('iw').value=p.iw;$('ih').value=p.ih;$('mb').value=p.mb;$('minInt').value=p.mi;
+    const calEv=S.cal.length?S.cal[0].ev:null;
+    if(p.app==='pilot2'){$('tpl').value='full';if(!S.cal.length){$('ns').value='http://www.dji.com/wpmz/1.0.6';$('enumV').value=''}}
+    else{$('tpl').value='fly';if(!S.cal.length)$('ns').value='http://www.uav.com/wpmz/1.0.2';
+      if(p.en){if(!calEv||calEv===p.en){$('enumV').value=p.en;$('enumS').value='0'}}else if(!calEv||calEv==='68')$('enumV').value=''}}
+  presetNote();syncGsd();regen()};
 ['sw','sh','foc','iw','ih'].forEach(id=>$(id).addEventListener('input',()=>{$('preset').value='custom'}));
 function syncGsd(){const v=num('sw')*num('alt')*100/(num('foc')*num('iw'));if(isFinite(v))$('gsd').value=v.toFixed(2)}
 $('gsd').addEventListener('input',()=>{const g=num('gsd');if(g>0){$('alt').value=Math.round(g*num('foc')*num('iw')/(num('sw')*100));regenSoon()}});
@@ -828,7 +863,7 @@ function renderParts(plan,P){
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 async function kmzOf(i){const P=S.P,p=S.plan.parts[i],c=S.cal[i]||S.cal[0]||{};
   let meta='';try{const sn=snapshot();sn.part=i+1;meta=btoa(unescape(encodeURIComponent(JSON.stringify(sn))))}catch(_){}
-  const f=wpmlParts(p,P,c.ns||P.ns,P.enumV||'0',P.enumS,meta);
+  const f=wpmlParts(p,Object.assign({},P,{payload:c.pay||''}),c.ns||P.ns,P.enumV||'0',P.enumS,meta);
   const z=new JSZip();z.file('wpmz/template.kml',f.template,{createFolders:false});z.file('wpmz/waylines.wpml',f.waylines,{createFolders:false});
   return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.google-earth.kmz'})}
 async function guardEnum(){if(S.P.enumV)return true;return ask('Falta o código do drone','Sem o droneEnumValue o DJI Fly pode recusar o arquivo. Baixar assim mesmo?','Baixar')}
@@ -898,7 +933,7 @@ function openSummary(){
   <h4>Antes de decolar</h4><ol class="chk2">
    <li>Decolar do ponto H${S.home?' marcado':' (1º waypoint)'}: as alturas são relativas a ele.</li>
    <li>Conferir no DJI Fly: ${T.wps} pontos no total, altura e ação ao terminar.</li>
-   <li>Câmera: modo foto, ${P.iw>6000?'48':'12'} MP, obturador 1/${P.shut} ou mais rápido, foco travado no infinito.</li>
+   <li>Câmera: foto única, ${((PRESETS[$('preset').value]||{}).n||'').match(/(\d+) MP/)?.[1]||Math.round(P.iw*P.ih/1e6)} MP, proporção ${esc((PRESETS[$('preset').value]||{}).ar||'igual à do perfil')}, obturador 1/${P.shut} ou mais rápido, foco travado no infinito.</li>
    <li>Espaço livre no drone: pelo menos ${(T.photos*P.mb/1024*1.2).toFixed(1)} GB · ${pl.parts.length} bateria(s) carregada(s).</li>
    <li>Área livre de obstáculos acima de ${Math.min(...agl)} m · vento fraco · drone à vista.</li>
    <li>Autorização no SARPAS quando exigida.</li></ol>
@@ -1001,7 +1036,8 @@ $('calIn').onchange=async e=>{const files=[...e.target.files];e.target.value='';
     const prob=[];if(!isGuid)prob.push('o nome não é o código (GUID) que o DJI Fly dá às rotas');if(author&&author.toLowerCase()!=='fly')prob.push(`foi criado por “${author}”, não pelo DJI Fly`);
     if(ct&&ct<Date.UTC(2026,0,1))prob.push(`a data interna é ${new Date(ct).toLocaleDateString('pt-BR')}, anterior ao lançamento do Lito X1 (deve ser um modelo copiado de outro drone)`);
     if(prob.length){S.calWarn=`“${f.name}” não parece uma rota criada pelo DJI Fly com o seu drone: ${prob.join('; ')}. O código ${ev}/${sv} pode ser de outro modelo.`}else S.calWarn='';
-    S.cal.push({guid:isGuid?guid:null,ev,sv,ns,ok:!prob.length});$('enumV').value=ev;$('enumS').value=sv;if(ns)$('ns').value=ns;
+    const pay=((tx+x).match(/<wpml:payloadInfo>[\s\S]*?<\/wpml:payloadInfo>/)||[])[0]||'';
+    S.cal.push({guid:isGuid?guid:null,ev,sv,ns,pay,ok:!prob.length});$('enumV').value=ev;$('enumS').value=sv;if(ns)$('ns').value=ns;
   }catch(_){$('calOut').textContent=`Não consegui ler “${f.name}”: não parece um KMZ de waypoints do DJI Fly.`;}}
   showCal();regen()};
 $('calClr').onclick=()=>{S.cal=[];S.calWarn='';showCal();regen()};
@@ -1138,7 +1174,7 @@ map.on('moveend',save);
 $('saveProj').onclick=()=>dl(new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'}),(readP().name)+'.ortoplan.json');
 $('loadProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{restore(JSON.parse(await f.text()));const b=drawn.getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]});regen()}catch(_){showWarns([['bad','Arquivo de projeto inválido.']])}};
 try{restore(JSON.parse(localStorage.getItem('ortoplan.v1')))}catch(_){}
-syncGsd();regen();
+presetNote();syncGsd();regen();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
